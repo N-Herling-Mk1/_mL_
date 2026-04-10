@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FCML — INFO 521</title>
+<link rel="stylesheet" href="css/splash.css"/>
+</head>
+<body>
+
+<div id="scene">
+  <p id="title">Foundations of Computing &amp; Machine Learning</p>
+
+  <div id="img-wrap">
+    <!-- HELIX_GLITCH draws the image here and runs RGB/laser effects on it -->
+    <canvas id="glitch-canvas" width="780" height="780"></canvas>
+  </div>
+
+  <div id="btn-wrap">
+    <svg id="arc-ring" viewBox="0 0 188 188" xmlns="http://www.w3.org/2000/svg">
+      <g class="arc-g arc-a-g">
+        <circle class="arc arc-a" cx="94" cy="94" r="76"/>
+      </g>
+      <g class="arc-g arc-b-g">
+        <circle class="arc arc-b" cx="94" cy="94" r="88"/>
+      </g>
+    </svg>
+    <button id="enter-btn">
+      <span class="btn-icon">&#9654;</span>
+      <span class="btn-label">ENTER<br>INFO 521</span>
+    </button>
+  </div>
+</div>
+
+<div id="fade-out"></div>
+
+<!-- HELIX_GLITCH module first, then splash logic -->
+<script src="js/glitch.js"></script>
+<script src="js/splash.js"></script>
+</body>
+</html>

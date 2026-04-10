@@ -1,0 +1,177 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=Syne:wght@400;700;800&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%; height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+/* ── scene ── */
+#scene {
+  position: relative;
+  width: 100vw; height: 100vh;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 8px;
+}
+
+/* ── image / glitch wrapper ── */
+#img-wrap {
+  position: relative;
+  /* constrain by width AND height so nothing overflows */
+  width: min(780px, 92vw, 62vh);
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
+}
+
+/* HELIX_GLITCH canvas fills the wrapper */
+#glitch-canvas {
+  width: 100%; height: 100%;
+  display: block;
+  border-radius: 4px;
+}
+
+/* ── title ── */
+#title {
+  font-family: 'Syne', sans-serif;
+  font-size: clamp(16px, 2.4vw, 26px);
+  font-weight: 800;
+  letter-spacing: 0.20em;
+  text-transform: uppercase;
+
+  /* band-sweep: gradient slides across text via background-clip */
+  background: linear-gradient(
+    90deg,
+    #2a4a5a 25%,
+    #00e5cc 45%,
+    #e0f8f4 50%,
+    #00e5cc 55%,
+    #2a4a5a 75%
+  );
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: title-sweep 5s ease-in-out infinite;
+}
+
+@keyframes title-sweep {
+  0%   { background-position: 150% 50%; }
+  100% { background-position: -50% 50%; }
+}
+
+/* ── button wrap ── */
+#btn-wrap {
+  position: relative;
+  width: 188px;
+  height: 188px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ── arc SVG ring ── */
+#arc-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.arc-g { transform-origin: 94px 94px; }
+.arc   { fill: none; stroke-linecap: round; }
+
+.arc-a {
+  stroke: #00e5cc;
+  stroke-width: 3;
+  stroke-dasharray: 150 294;
+  opacity: 0.90;
+}
+.arc-b {
+  stroke: #ff6a00;
+  stroke-width: 2.5;
+  stroke-dasharray: 100 430;
+  opacity: 0.80;
+}
+
+@keyframes spin-cw  { to { transform: rotate(360deg);  } }
+@keyframes spin-ccw { to { transform: rotate(-360deg); } }
+
+.arc-a-g { animation: spin-cw  4s   linear infinite; }
+.arc-b-g { animation: spin-ccw 6.5s linear infinite; }
+
+#btn-wrap:hover .arc-a-g { animation-duration: 1.2s; }
+#btn-wrap:hover .arc-b-g { animation-duration: 2s;   }
+
+/* ── circular button ── */
+#enter-btn {
+  position: relative;
+  z-index: 1;
+  width: 126px; height: 126px;
+  border-radius: 50%;
+
+  /* richer fill — dark radial gradient instead of flat */
+  background: radial-gradient(circle at 50% 38%, #0d2235, #040d18);
+
+  /* solid border with permanent glow */
+  border: 1.5px solid #00e5cc88;
+  box-shadow:
+    0 0 18px #00e5cc18,
+    0 0 40px #00e5cc0a,
+    inset 0 1px 0 #00e5cc22;
+
+  color: #00e5cc;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px; font-weight: 500;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  cursor: pointer;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 6px;
+  transition: border-color 0.2s, box-shadow 0.2s, color 0.2s;
+  overflow: hidden;
+}
+
+.btn-icon  { font-size: 22px; line-height: 1; }
+.btn-label { font-size: 11px; line-height: 1.5; text-align: center; }
+
+#enter-btn::before {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #00e5cc14 0%, transparent 65%);
+  animation: pulse-glow 3s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes pulse-glow {
+  0%, 100% { opacity: 0.5; transform: scale(0.92); }
+  50%       { opacity: 1;   transform: scale(1.08); }
+}
+
+#btn-wrap:hover #enter-btn {
+  border-color: #00e5cccc;
+  box-shadow:
+    0 0 28px #00e5cc33,
+    0 0 56px #00e5cc14,
+    inset 0 1px 0 #00e5cc44;
+  color: #fff;
+}
+
+#enter-btn:active { transform: scale(0.96); }
+
+/* ── fade-out overlay ── */
+#fade-out {
+  position: fixed; inset: 0;
+  background: #000;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.5s ease;
+  z-index: 100;
+}
+#fade-out.go { opacity: 1; pointer-events: all; }

@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>HELIX Logo — Chromatic Aberration</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #07090f;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: monospace;
+    color: #4aa8e0;
+    gap: 32px;
+  }
+  h1 { font-size: 12px; letter-spacing: 0.15em; color: #1a4060; text-transform: uppercase; }
+  #canvas { cursor: pointer; }
+  .controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+  }
+  button {
+    background: transparent;
+    border: 0.5px solid #2a7ab8;
+    color: #4aa8e0;
+    padding: 7px 20px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-family: monospace;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  button:hover { background: rgba(74,168,224,0.1); }
+  button.active { color: #e8a030; border-color: #e8a030; }
+  input[type=range] { width: 120px; accent-color: #4aa8e0; }
+  .val { color: #e8a030; min-width: 32px; }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #1a3040;
+    transition: background 0.2s, box-shadow 0.2s;
+    display: inline-block;
+  }
+  .dot.on { background: #e8a030; box-shadow: 0 0 8px #e8a030aa; }
+  .hint { font-size: 11px; color: #122030; letter-spacing: 0.05em; }
+  select {
+    background: #0a0f18;
+    border: 0.5px solid #2a5070;
+    color: #4aa8e0;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+
+<h1>HELIX — Chromatic Aberration</h1>
+<canvas id="canvas" width="173" height="170" title="Click to trigger"></canvas>
+
+<div class="controls">
+  <div class="row">
+    <button id="triggerBtn" onclick="triggerGlitch()">▶ TRIGGER</button>
+    <button id="autoBtn"    onclick="toggleAuto()">AUTO</button>
+    <span class="dot" id="dot"></span>
+    <span id="statusTxt" style="color:#1a4060">idle</span>
+  </div>
+  <div class="row">
+    <span style="color:#2a5070">intensity</span>
+    <input type="range" id="slider" min="1" max="16" value="4" step="1"
+           oninput="document.getElementById('val').textContent=this.value+'px'">
+    <span class="val" id="val">4px</span>
+  </div>
+  <div class="row">
+    <span style="color:#2a5070">channel</span>
+    <select id="modeSelect" onchange="buildChannels(); drawBase();">
+      <option value="rc">red / cyan</option>
+      <option value="rg">red / green</option>
+      <option value="rb">red / blue</option>
+      <option value="gc">green / cyan</option>
+    </select>
+  </div>
+  <div class="row">
+    <span style="color:#2a5070">roll speed</span>
+    <input type="range" id="rollSpeed" min="1" max="5" value="3" step="1"
+           oninput="document.getElementById('rsVal').textContent=this.value">
+    <span class="val" id="rsVal">3</span>
+    <span style="color:#2a5070; margin-left:8px;">bar height</span>
+    <input type="range" id="barHeight" min="4" max="40" value="14" step="2"
+           oninput="document.getElementById('bhVal').textContent=this.value+'px'">
+    <span class="val" id="bhVal">14px</span>
+  </div>
+  <div class="hint">click logo to trigger · jitter → 3× scanline roll · AUTO loops</div>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx    = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+const img = new Image();
+img.src = 'data:image/png;base64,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';
+
+let chanA = null, chanB = null;
+
+function getChannelDef(mode) {
+  switch (mode) {
+    case 'rg': return { a:[255,0,0],  b:[0,255,0],   roll:[0,220,80]  };
+    case 'rb': return { a:[255,0,0],  b:[0,0,255],   roll:[80,0,255]  };
+    case 'gc': return { a:[0,255,0],  b:[0,255,255], roll:[0,255,180] };
+    case 'rc':
+    default:   return { a:[255,0,0],  b:[0,255,255], roll:[0,200,255] };
+  }
+}
+
+function makeChannelCanvas(src, rgb) {
+  const tmp = document.createElement('canvas');
+  tmp.width = W; tmp.height = H;
+  const t = tmp.getContext('2d');
+  t.drawImage(src, 0, 0, W, H);
+  const d = t.getImageData(0, 0, W, H);
+  const p = d.data;
+  for (let i = 0; i < p.length; i += 4) {
+    p[i]   = (p[i]   * rgb[0]) / 255;
+    p[i+1] = (p[i+1] * rgb[1]) / 255;
+    p[i+2] = (p[i+2] * rgb[2]) / 255;
+  }
+  t.putImageData(d, 0, 0);
+  return tmp;
+}
+
+function buildChannels() {
+  const def = getChannelDef(document.getElementById('modeSelect').value);
+  chanA = makeChannelCanvas(img, def.a);
+  chanB = makeChannelCanvas(img, def.b);
+}
+
+function drawBase() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(img, 0, 0, W, H);
+}
+
+function drawGlitchFrame(ax, ay, bx, by) {
+  ctx.clearRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(chanA, ax, ay, W, H);
+  ctx.globalCompositeOperation = 'screen';
+  ctx.drawImage(chanB, bx, by, W, H);
+  ctx.globalCompositeOperation = 'screen';
+  ctx.drawImage(img, 0, 0, W, H);
+}
+
+/* ── Single scanline roll pass ──────────────────────────────────── */
+function rollOnce(r, g, b, pxPerFrame, barH, onDone) {
+  const snap = document.createElement('canvas');
+  snap.width = W; snap.height = H;
+  snap.getContext('2d').drawImage(canvas, 0, 0);
+
+  let y = H + barH;
+
+  function frame() {
+    y -= pxPerFrame;
+
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(snap, 0, 0);
+
+    const top        = Math.round(y);
+    const bottom     = Math.round(y + barH);
+    const clipTop    = Math.max(0, top);
+    const clipBottom = Math.min(H, bottom);
+
+    if (clipBottom > clipTop) {
+      const bh = clipBottom - clipTop;
+
+      ctx.globalCompositeOperation = 'screen';
+      ctx.fillStyle = `rgba(${r},${g},${b},0.18)`;
+      ctx.fillRect(0, clipTop, W, bh);
+
+      const noiseData = ctx.getImageData(0, clipTop, W, bh);
+      const nd = noiseData.data;
+      for (let i = 0; i < nd.length; i += 4) {
+        if (Math.random() < 0.28) {
+          const v = Math.random();
+          nd[i]   = Math.min(255, nd[i]   + v * r * 0.35);
+          nd[i+1] = Math.min(255, nd[i+1] + v * g * 0.35);
+          nd[i+2] = Math.min(255, nd[i+2] + v * b * 0.35);
+        }
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.putImageData(noiseData, 0, clipTop);
+
+      ctx.globalCompositeOperation = 'screen';
+      const edgeGrad = ctx.createLinearGradient(0, clipTop, 0, clipTop + Math.min(3, bh));
+      edgeGrad.addColorStop(0, `rgba(${r},${g},${b},0.55)`);
+      edgeGrad.addColorStop(1, `rgba(${r},${g},${b},0.0)`);
+      ctx.fillStyle = edgeGrad;
+      ctx.fillRect(0, clipTop, W, Math.min(3, bh));
+
+      const wakeH = Math.min(barH * 2, H - clipBottom);
+      if (wakeH > 0) {
+        const wakeGrad = ctx.createLinearGradient(0, clipBottom, 0, clipBottom + wakeH);
+        wakeGrad.addColorStop(0, `rgba(${r},${g},${b},0.08)`);
+        wakeGrad.addColorStop(1, `rgba(${r},${g},${b},0.0)`);
+        ctx.fillStyle = wakeGrad;
+        ctx.fillRect(0, clipBottom, W, wakeH);
+      }
+
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    if (y + barH > 0) {
+      requestAnimationFrame(frame);
+    } else {
+      drawBase();
+      if (onDone) onDone();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ── Roll 3× at identical speed, short gap between each ────────── */
+function rollScanline(onDone) {
+  const def        = getChannelDef(document.getElementById('modeSelect').value);
+  const [r, g, b]  = def.roll;
+  const barH       = parseInt(document.getElementById('barHeight').value);
+  const speed      = parseInt(document.getElementById('rollSpeed').value);
+  const pxPerFrame = [1, 1.5, 2, 3, 4.5][speed - 1];
+
+  function runPass(i) {
+    if (i >= 3) { if (onDone) onDone(); return; }
+    rollOnce(r, g, b, pxPerFrame, barH, () => {
+      setTimeout(() => runPass(i + 1), 100);
+    });
+  }
+  runPass(0);
+}
+
+/* ── Glitch sequence ────────────────────────────────────────────── */
+let glitching = false;
+let autoMode  = false;
+let autoTimer = null;
+
+function triggerGlitch() {
+  if (glitching || !chanA) return;
+  glitching = true;
+  const px = parseInt(document.getElementById('slider').value);
+
+  const jitter = [
+    { ax:  px,     ay: -1, bx: -px,     by:  1, dur: 50 },
+    { ax: -px*2,   ay:  2, bx:  px,     by: -2, dur: 40 },
+    { ax:  px,     ay:  0, bx: -px/2,   by:  1, dur: 30 },
+    { base: true,                                dur: 20 },
+    { ax: -px,     ay:  1, bx:  px*1.5, by: -1, dur: 45 },
+    { ax:  px/2,   ay: -2, bx: -px,     by:  2, dur: 35 },
+    { ax: -px*1.5, ay:  0, bx:  px/2,   by:  0, dur: 25 },
+    { base: true,                                dur: 10 },
+  ];
+
+  let t = 0;
+  jitter.forEach(f => {
+    setTimeout(() => {
+      if (f.base) drawBase();
+      else drawGlitchFrame(f.ax, f.ay, f.bx, f.by);
+    }, t);
+    t += f.dur;
+  });
+
+  setTimeout(() => {
+    rollScanline(() => { glitching = false; });
+  }, t + 30);
+}
+
+function toggleAuto() {
+  autoMode = !autoMode;
+  document.getElementById('autoBtn').classList.toggle('active', autoMode);
+  document.getElementById('dot').classList.toggle('on', autoMode);
+  document.getElementById('statusTxt').textContent = autoMode ? 'running' : 'idle';
+  if (autoMode) scheduleNext();
+  else clearTimeout(autoTimer);
+}
+
+function scheduleNext() {
+  if (!autoMode) return;
+  const delay = 2800 + Math.random() * 4200;
+  autoTimer = setTimeout(() => { triggerGlitch(); scheduleNext(); }, delay);
+}
+
+canvas.onclick = triggerGlitch;
+
+img.onload = function() {
+  buildChannels();
+  drawBase();
+};
+</script>
+</body>
+</html>

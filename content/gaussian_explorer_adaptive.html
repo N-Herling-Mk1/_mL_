@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2D Gaussian Explorer</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #f5f5f2;
+    color: #1a1a1a;
+    padding: 1.5rem;
+    min-height: 100vh;
+  }
+
+  h1 {
+    font-size: 14px;
+    font-weight: 500;
+    color: #888;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    margin-bottom: 1.125rem;
+  }
+
+  /* ── plots ── */
+  .plots {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    max-width: 1000px;
+  }
+
+  .plot-wrap { position: relative; }
+
+  .plot-label {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: .08em;
+    color: #aaa;
+    text-align: center;
+    margin-bottom: 5px;
+    text-transform: uppercase;
+  }
+
+  canvas {
+    width: 100%;
+    display: block;
+    border: 0.5px solid #ddd;
+    border-radius: 8px;
+  }
+
+  #gc { background: #fff; }
+  #tc { background: #f0f0ed; cursor: grab; }
+  #tc:active { cursor: grabbing; }
+
+  .drag-hint {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    font-size: 10px;
+    color: #aaa;
+    background: rgba(255,255,255,0.85);
+    border: 0.5px solid #ddd;
+    padding: 2px 8px;
+    border-radius: 4px;
+    pointer-events: none;
+  }
+
+  /* ── n control ── */
+  .n-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: .625rem .875rem;
+    background: #fff;
+    border: 0.5px solid #ddd;
+    border-radius: 8px;
+    max-width: 1000px;
+    margin-bottom: .875rem;
+  }
+
+  .n-row label {
+    font-size: 13px;
+    font-family: 'Courier New', monospace;
+    color: #888;
+    white-space: nowrap;
+  }
+
+  .n-row input[type=number] {
+    width: 72px;
+    font-family: 'Courier New', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    text-align: center;
+    border: 0.5px solid #ccc;
+    border-radius: 5px;
+    padding: 4px 6px;
+    background: #fafafa;
+    color: #222;
+  }
+
+  .n-row input[type=range] {
+    flex: 1;
+    accent-color: #21918c;
+    cursor: pointer;
+  }
+
+  .n-row .n-unit {
+    font-size: 11px;
+    color: #bbb;
+    font-family: 'Courier New', monospace;
+    white-space: nowrap;
+  }
+
+  .resample-btn {
+    font-size: 11px;
+    font-family: 'Courier New', monospace;
+    padding: 5px 14px;
+    border: 0.5px solid #ccc;
+    border-radius: 5px;
+    background: #fafafa;
+    color: #777;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .resample-btn:hover { background: #f0f0ed; }
+
+  /* ── matrix row ── */
+  .matrix-row {
+    display: flex;
+    gap: 2rem;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    padding: .875rem 1rem;
+    background: #fff;
+    border: 0.5px solid #ddd;
+    border-radius: 8px;
+    max-width: 1000px;
+    margin-bottom: .875rem;
+  }
+
+  .mat-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mat-block-label {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: .07em;
+    color: #bbb;
+    text-transform: uppercase;
+  }
+
+  .mat-equation {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .mat-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: #888;
+    font-family: 'Courier New', monospace;
+    margin-right: 2px;
+  }
+
+  .mat-bracket      { font-size: 54px; font-weight: 100; color: #ccc; line-height: 1; user-select: none; }
+  .mat-bracket.sm   { font-size: 46px; }
+
+  .mat-grid-2x2  { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+  .mat-grid-col  { display: grid; gap: 3px; }
+
+  .mat-cell {
+    display: flex; align-items: center; justify-content: center;
+    width: 68px; height: 46px;
+    border: 0.5px solid #e0e0dc; border-radius: 5px;
+    background: #f8f8f6;
+    font-family: 'Courier New', monospace; font-size: 13px; font-weight: 500; color: #555;
+  }
+  .mat-cell.sym  { font-size: 12px; color: #888; }
+  .mat-cell.diag { background: #fff; border-color: #d0d0ca; color: #333; }
+  .mat-cell.diag.sym { color: #777; }
+  .mat-cell.vec  { width: 60px; }
+
+  .mat-eq-sign { font-size: 20px; color: #ccc; margin: 0 6px; align-self: center; }
+  .mat-divider { width: 0.5px; background: #eee; align-self: stretch; }
+  .det-line    { font-size: 11px; color: #bbb; font-family: 'Courier New', monospace; margin-top: 2px; }
+
+  /* ── param sliders ── */
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: .75rem;
+    padding: .875rem 1rem;
+    background: #fff;
+    border: 0.5px solid #ddd;
+    border-radius: 8px;
+    max-width: 1000px;
+  }
+
+  .ctrl-col { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .ctrl-col label { font-size: 12px; color: #888; font-family: 'Courier New', monospace; }
+  .ctrl-col input[type=range] { width: 100%; accent-color: #21918c; cursor: pointer; }
+  .ctrl-col .val { font-size: 13px; font-weight: 500; font-family: 'Courier New', monospace; color: #222; }
+
+  @media (max-width: 660px) {
+    .plots    { grid-template-columns: 1fr; }
+    .controls { grid-template-columns: repeat(3, 1fr); }
+    .matrix-row { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<h1>2D Gaussian Explorer</h1>
+
+<!-- plots -->
+<div class="plots">
+  <div class="plot-wrap">
+    <div class="plot-label">Contour</div>
+    <canvas id="gc" width="520" height="440"></canvas>
+  </div>
+  <div class="plot-wrap">
+    <div class="plot-label">Surface — <span id="res-label" style="font-size:10px;letter-spacing:.05em;text-transform:none;">16×16 columns</span></div>
+    <canvas id="tc" width="520" height="440"></canvas>
+    <div class="drag-hint">drag to orbit</div>
+  </div>
+</div>
+
+<!-- n control -->
+<div class="n-row">
+  <label>n =</label>
+  <input type="number" id="nval" min="1" max="2000" value="120" step="1">
+  <input type="range"  id="nslider" min="1" max="2000" value="120" step="1">
+  <span class="n-unit">samples</span>
+  <button class="resample-btn" id="resamplebtn">resample ↺</button>
+</div>
+
+<!-- matrix row -->
+<div class="matrix-row">
+
+  <!-- μ vector -->
+  <div class="mat-block">
+    <div class="mat-block-label">mean vector</div>
+    <div class="mat-equation">
+      <span class="mat-name">μ =</span>
+      <span class="mat-bracket sm">[</span>
+      <div class="mat-grid-col">
+        <div class="mat-cell sym vec">μ₁</div>
+        <div class="mat-cell sym vec">μ₂</div>
+      </div>
+      <span class="mat-bracket sm">]</span>
+      <span class="mat-eq-sign">=</span>
+      <span class="mat-bracket sm">[</span>
+      <div class="mat-grid-col">
+        <div class="mat-cell vec" id="nmu1">2.00</div>
+        <div class="mat-cell vec" id="nmu2">1.00</div>
+      </div>
+      <span class="mat-bracket sm">]</span>
+    </div>
+  </div>
+
+  <div class="mat-divider"></div>
+
+  <!-- Σ matrix -->
+  <div class="mat-block">
+    <div class="mat-block-label">covariance matrix</div>
+    <div class="mat-equation">
+      <span class="mat-name">Σ =</span>
+      <span class="mat-bracket">[</span>
+      <div class="mat-grid-2x2">
+        <div class="mat-cell sym diag">σ₁²</div>
+        <div class="mat-cell sym">ρσ₁σ₂</div>
+        <div class="mat-cell sym">ρσ₁σ₂</div>
+        <div class="mat-cell sym diag">σ₂²</div>
+      </div>
+      <span class="mat-bracket">]</span>
+      <span class="mat-eq-sign">=</span>
+      <span class="mat-bracket">[</span>
+      <div class="mat-grid-2x2">
+        <div class="mat-cell diag" id="ns11">1.00</div>
+        <div class="mat-cell"      id="ns12">0.80</div>
+        <div class="mat-cell"      id="ns21">0.80</div>
+        <div class="mat-cell diag" id="ns22">1.00</div>
+      </div>
+      <span class="mat-bracket">]</span>
+    </div>
+    <div class="det-line">det(Σ) = <span id="detval">0.3600</span></div>
+  </div>
+
+</div>
+
+<!-- param sliders -->
+<div class="controls">
+  <div class="ctrl-col"><label>μ₁</label><input type="range" id="mu1" min="-2" max="5" step="0.1" value="2"><span class="val" id="mu1v">2.0</span></div>
+  <div class="ctrl-col"><label>μ₂</label><input type="range" id="mu2" min="-2" max="5" step="0.1" value="1"><span class="val" id="mu2v">1.0</span></div>
+  <div class="ctrl-col"><label>σ₁</label><input type="range" id="sig1" min="0.2" max="2.5" step="0.05" value="1"><span class="val" id="sig1v">1.00</span></div>
+  <div class="ctrl-col"><label>σ₂</label><input type="range" id="sig2" min="0.2" max="2.5" step="0.05" value="1"><span class="val" id="sig2v">1.00</span></div>
+  <div class="ctrl-col"><label>ρ</label><input type="range" id="rho" min="-0.97" max="0.97" step="0.01" value="0.8"><span class="val" id="rhov">0.80</span></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let mu1=2, mu2=1, sig1=1, sig2=1, rho=0.8, nPts=120;
+let samples = [];
+
+// ─── VIRIDIS ──────────────────────────────────────────────────────────────────
+const VIRIDIS = [
+  [0.267, 0.004, 0.329],
+  [0.231, 0.322, 0.545],
+  [0.129, 0.569, 0.549],
+  [0.369, 0.788, 0.384],
+  [0.992, 0.906, 0.145],
+];
+
+function viridis(t) {
+  t = Math.max(0, Math.min(1, t));
+  const s=t*4, i=Math.min(3,Math.floor(s)), f=s-i;
+  return VIRIDIS[i].map((v,k) => v + f*(VIRIDIS[i+1][k]-v));
+}
+
+function viridisHex(t) {
+  const [r,g,b] = viridis(t);
+  return `rgb(${(r*255)|0},${(g*255)|0},${(b*255)|0})`;
+}
+
+const CONTOUR_LEVELS = [0.5, 1, 1.5, 2, 2.5, 3];
+const CONTOUR_COLORS = CONTOUR_LEVELS.map((_,i,a) => viridisHex(1 - i/(a.length-1)));
+
+// ─── n → resolution mapping ───────────────────────────────────────────────────
+// Columns: 16 at n=1 → 80 at n=2000 (log scale)
+// Gap:     0.14 at n=1 → 0 at n≥700
+function nToCols(n) {
+  const t = Math.log(Math.max(1,n)) / Math.log(2000);
+  return Math.round(16 + t * 64);
+}
+function nToGap(n) {
+  return 0.14 * Math.max(0, 1 - n / 700);
+}
+
+// ─── MATH ─────────────────────────────────────────────────────────────────────
+
+function pdf2d(x1, x2) {
+  const a=sig1*sig1, b=rho*sig1*sig2, d=sig2*sig2;
+  const det = a*d - b*b;
+  if (det <= 1e-12) return 0;
+  const dx=x1-mu1, dy=x2-mu2;
+  return Math.exp(-0.5*(d*dx*dx - 2*b*dx*dy + a*dy*dy)/det) / (2*Math.PI*Math.sqrt(det));
+}
+
+function eigen2() {
+  const a=sig1*sig1, b=rho*sig1*sig2, d=sig2*sig2;
+  const tr=a+d, disc=Math.sqrt(Math.max(0,(a-d)*(a-d)/4+b*b));
+  const l1=tr/2+disc, l2=tr/2-disc;
+  let v1, v2;
+  if (Math.abs(b) < 1e-9) { v1=[1,0]; v2=[0,1]; }
+  else {
+    const n1=Math.hypot(b,l1-a), n2=Math.hypot(b,l2-a);
+    v1=[b/n1,(l1-a)/n1]; v2=[b/n2,(l2-a)/n2];
+  }
+  return { l1, l2, v1, v2 };
+}
+
+function randn() {
+  let u=0, v=0;
+  while (!u) u=Math.random();
+  while (!v) v=Math.random();
+  return Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*v);
+}
+
+function generateSamples() {
+  const l11=sig1, l21=rho*sig2, l22=sig2*Math.sqrt(Math.max(0,1-rho*rho));
+  samples = [];
+  for (let i=0; i<nPts; i++) {
+    const z1=randn(), z2=randn();
+    samples.push([mu1 + l11*z1, mu2 + l21*z1 + l22*z2]);
+  }
+}
+
+// ─── CONTOUR ──────────────────────────────────────────────────────────────────
+
+function drawContour() {
+  const cv=$('gc'), ctx=cv.getContext('2d');
+  const W=cv.width, H=cv.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const xmin=-3.5, xmax=7.5, ymin=-3.5, ymax=7;
+  const pad={l:46,r:14,t:14,b:40};
+  const pw=W-pad.l-pad.r, ph=H-pad.t-pad.b;
+  const tx = x => pad.l + (x-xmin)/(xmax-xmin)*pw;
+  const ty = y => pad.t + ph - (y-ymin)/(ymax-ymin)*ph;
+
+  ctx.fillStyle = '#fafafa';
+  ctx.fillRect(pad.l, pad.t, pw, ph);
+
+  ctx.lineWidth = 0.5;
+  for (let x=-3; x<=7; x++) {
+    ctx.beginPath(); ctx.moveTo(tx(x),pad.t); ctx.lineTo(tx(x),pad.t+ph);
+    ctx.strokeStyle='rgba(0,0,0,0.07)'; ctx.stroke();
+  }
+  for (let y=-3; y<=6; y++) {
+    ctx.beginPath(); ctx.moveTo(pad.l,ty(y)); ctx.lineTo(pad.l+pw,ty(y));
+    ctx.strokeStyle='rgba(0,0,0,0.07)'; ctx.stroke();
+  }
+
+  ctx.strokeStyle='rgba(0,0,0,0.22)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(pad.l,ty(0)); ctx.lineTo(pad.l+pw,ty(0)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(tx(0),pad.t); ctx.lineTo(tx(0),pad.t+ph); ctx.stroke();
+
+  ctx.font='11px "Courier New",monospace'; ctx.fillStyle='rgba(0,0,0,0.45)';
+  ctx.textAlign='center';
+  for (let x=-2; x<=6; x+=2) {
+    ctx.fillText(x, tx(x), pad.t+ph+16);
+    ctx.beginPath(); ctx.moveTo(tx(x),ty(0)-3); ctx.lineTo(tx(x),ty(0)+3);
+    ctx.strokeStyle='rgba(0,0,0,0.35)'; ctx.lineWidth=1; ctx.stroke();
+  }
+  ctx.textAlign='right';
+  for (let y=-2; y<=6; y+=2) {
+    ctx.fillText(y, pad.l-7, ty(y)+4);
+    ctx.beginPath(); ctx.moveTo(tx(0)-3,ty(y)); ctx.lineTo(tx(0)+3,ty(y));
+    ctx.strokeStyle='rgba(0,0,0,0.35)'; ctx.lineWidth=1; ctx.stroke();
+  }
+
+  ctx.font='12px "Courier New",monospace'; ctx.fillStyle='rgba(0,0,0,0.45)';
+  ctx.textAlign='center'; ctx.fillText('x₁', pad.l+pw+12, ty(0)+4);
+  ctx.textAlign='right';  ctx.fillText('x₂', pad.l-7, pad.t+10);
+
+  // contour ellipses
+  const { l1, l2, v1, v2 } = eigen2();
+  for (let i=0; i<CONTOUR_LEVELS.length; i++) {
+    const c=CONTOUR_LEVELS[i], ae=c*Math.sqrt(l1), be=c*Math.sqrt(l2);
+    ctx.beginPath();
+    for (let j=0; j<=200; j++) {
+      const t=2*Math.PI*j/200;
+      const px=mu1+v1[0]*ae*Math.cos(t)+v2[0]*be*Math.sin(t);
+      const py=mu2+v1[1]*ae*Math.cos(t)+v2[1]*be*Math.sin(t);
+      j===0 ? ctx.moveTo(tx(px),ty(py)) : ctx.lineTo(tx(px),ty(py));
+    }
+    ctx.closePath();
+    ctx.strokeStyle=CONTOUR_COLORS[i]; ctx.lineWidth=1.8; ctx.stroke();
+  }
+
+  // sample dots — clipped, opacity fades with density
+  ctx.save();
+  ctx.beginPath(); ctx.rect(pad.l, pad.t, pw, ph); ctx.clip();
+  const alpha = Math.max(0.12, Math.min(0.78, 1 - nPts/600));
+  for (const [x1, x2] of samples) {
+    ctx.beginPath(); ctx.arc(tx(x1), ty(x2), 2.5, 0, Math.PI*2);
+    ctx.fillStyle   = `rgba(253,231,37,${alpha})`;  ctx.fill();
+    ctx.strokeStyle = `rgba(68,1,84,${alpha*0.7})`; ctx.lineWidth=0.75; ctx.stroke();
+  }
+  ctx.restore();
+
+  // mean dot
+  ctx.beginPath(); ctx.arc(tx(mu1),ty(mu2),5.5,0,Math.PI*2);
+  ctx.fillStyle='#fde725'; ctx.fill();
+  ctx.beginPath(); ctx.arc(tx(mu1),ty(mu2),5.5,0,Math.PI*2);
+  ctx.strokeStyle='#440154'; ctx.lineWidth=1.5; ctx.stroke();
+}
+
+// ─── THREE.JS ADAPTIVE COLUMNAR SURFACE ──────────────────────────────────────
+
+const tc = $('tc');
+const renderer = new THREE.WebGLRenderer({ canvas:tc, antialias:true, alpha:true });
+renderer.setSize(520, 440, false);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+const scene  = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 520/440, 0.1, 200);
+scene.add(new THREE.AmbientLight(0xffffff, 1.0));
+
+const x1min=-3, x1max=7, x2min=-3, x2max=5;
+const x1c=(x1min+x1max)/2, x2c=(x2min+x2max)/2;
+
+function addBox(pos, col, idx, cx, cz, bw, bd, h, topC, sideC, darkC) {
+  if (h < 0.003) return;
+  const x0=cx-bw/2, x1=cx+bw/2, z0=cz-bd/2, z1=cz+bd/2, y1=h;
+
+  const face = (verts, c) => {
+    const fi = pos.length/3;
+    for (const v of verts) pos.push(v[0], v[1], v[2]);
+    for (let k=0; k<4; k++) col.push(c[0], c[1], c[2]);
+    idx.push(fi, fi+1, fi+2, fi, fi+2, fi+3);
+  };
+
+  face([[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]], topC);  // top
+  face([[x0,0,z1],[x1,0,z1],[x1,y1,z1],[x0,y1,z1]],   sideC); // front
+  face([[x1,0,z0],[x0,0,z0],[x0,y1,z0],[x1,y1,z0]],   darkC); // back
+  face([[x1,0,z1],[x1,0,z0],[x1,y1,z0],[x1,y1,z1]],   sideC); // right
+  face([[x0,0,z0],[x0,0,z1],[x0,y1,z1],[x0,y1,z0]],   darkC); // left
+}
+
+let mesh=null, gridHelper=null;
+
+function buildSurface() {
+  if (mesh)       { scene.remove(mesh);       mesh.geometry.dispose(); mesh.material.dispose(); }
+  if (gridHelper) { scene.remove(gridHelper); }
+
+  const COLS = nToCols(nPts);
+  const gap  = nToGap(nPts);
+  const dx=(x1max-x1min)/COLS, dz=(x2max-x2min)/COLS;
+  const bw=dx*(1-gap), bd=dz*(1-gap);
+
+  $('res-label').textContent = gap < 0.01 ? 'smooth surface' : `${COLS}×${COLS} columns`;
+
+  const vals = new Float32Array(COLS*COLS);
+  let maxV = 0;
+  for (let i=0; i<COLS; i++) {
+    for (let j=0; j<COLS; j++) {
+      const v = pdf2d(x1min+(i+0.5)*dx, x2min+(j+0.5)*dz);
+      vals[i*COLS+j] = v;
+      if (v > maxV) maxV = v;
+    }
+  }
+
+  const yScale = maxV > 0 ? 3/maxV : 1;
+  const pos=[], col=[], idx=[];
+
+  for (let i=0; i<COLS; i++) {
+    for (let j=0; j<COLS; j++) {
+      const v = vals[i*COLS+j];
+      const t = maxV > 0 ? v/maxV : 0;
+      if (t < 0.004) continue;
+      const cx = x1min+(i+0.5)*dx - x1c;
+      const cz = x2min+(j+0.5)*dz - x2c;
+      const topC  = viridis(t);
+      const sideC = topC.map(c => c*0.62);
+      const darkC = topC.map(c => c*0.38);
+      addBox(pos, col, idx, cx, cz, bw, bd, v*yScale, topC, sideC, darkC);
+    }
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geom.setAttribute('color',    new THREE.Float32BufferAttribute(col, 3));
+  geom.setIndex(idx);
+
+  mesh = new THREE.Mesh(geom, new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.DoubleSide }));
+  scene.add(mesh);
+
+  gridHelper = new THREE.GridHelper(11, 11, 0xcccccc, 0xe2e2e2);
+  scene.add(gridHelper);
+}
+
+// ─── ORBIT ────────────────────────────────────────────────────────────────────
+
+let azim=2.4, elev=0.42;
+const R = 15;
+
+function updateCam() {
+  camera.position.set(
+    R*Math.cos(elev)*Math.sin(azim),
+    R*Math.sin(elev),
+    R*Math.cos(elev)*Math.cos(azim)
+  );
+  camera.lookAt(0, 1, 0);
+  camera.up.set(0, 1, 0);
+}
+updateCam();
+
+let dragging=false, lx=0, ly=0;
+tc.addEventListener('mousedown', e => { dragging=true; lx=e.clientX; ly=e.clientY; e.preventDefault(); });
+window.addEventListener('mouseup',   () => dragging=false);
+window.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  azim -= (e.clientX-lx)*0.012;
+  elev  = Math.max(0.05, Math.min(1.3, elev-(e.clientY-ly)*0.012));
+  lx=e.clientX; ly=e.clientY;
+  updateCam();
+});
+tc.addEventListener('touchstart', e => { lx=e.touches[0].clientX; ly=e.touches[0].clientY; }, { passive:true });
+tc.addEventListener('touchmove',  e => {
+  azim -= (e.touches[0].clientX-lx)*0.012;
+  elev  = Math.max(0.05, Math.min(1.3, elev-(e.touches[0].clientY-ly)*0.012));
+  lx=e.touches[0].clientX; ly=e.touches[0].clientY;
+  updateCam();
+}, { passive:true });
+
+function animate() { requestAnimationFrame(animate); renderer.render(scene, camera); }
+animate();
+
+// ─── DISPLAY & REFRESH ───────────────────────────────────────────────────────
+
+function updateDisplay() {
+  const s12 = (rho*sig1*sig2).toFixed(2);
+  $('nmu1').textContent  = mu1.toFixed(2);
+  $('nmu2').textContent  = mu2.toFixed(2);
+  $('ns11').textContent  = (sig1*sig1).toFixed(2);
+  $('ns22').textContent  = (sig2*sig2).toFixed(2);
+  $('ns12').textContent  = s12;
+  $('ns21').textContent  = s12;
+  $('detval').textContent = (sig1*sig1*sig2*sig2*(1-rho*rho)).toFixed(4);
+  $('mu1v').textContent  = mu1.toFixed(1);
+  $('mu2v').textContent  = mu2.toFixed(1);
+  $('sig1v').textContent = sig1.toFixed(2);
+  $('sig2v').textContent = sig2.toFixed(2);
+  $('rhov').textContent  = rho.toFixed(2);
+}
+
+function refresh(resample=true) {
+  updateDisplay();
+  if (resample) generateSamples();
+  drawContour();
+  buildSurface();
+}
+
+// param sliders
+$('mu1').addEventListener('input',  e => { mu1=+e.target.value;  refresh(); });
+$('mu2').addEventListener('input',  e => { mu2=+e.target.value;  refresh(); });
+$('sig1').addEventListener('input', e => { sig1=+e.target.value; refresh(); });
+$('sig2').addEventListener('input', e => { sig2=+e.target.value; refresh(); });
+$('rho').addEventListener('input',  e => { rho=+e.target.value;  refresh(); });
+
+// n controls
+$('nslider').addEventListener('input', e => {
+  nPts = Math.max(1, Math.min(2000, +e.target.value));
+  $('nval').value = nPts;
+  refresh();
+});
+$('nval').addEventListener('change', e => {
+  nPts = Math.max(1, Math.min(2000, +e.target.value || 1));
+  $('nval').value    = nPts;
+  $('nslider').value = nPts;
+  refresh();
+});
+$('resamplebtn').addEventListener('click', () => refresh(true));
+
+refresh();
+</script>
+</body>
+</html>

@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>Random Sampling with a Gaussian</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#e8e8e6;font-family:Arial,sans-serif;font-size:13px;color:#222;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100vh;min-height:640px}
+#header{background:#fafaf8;border-bottom:1px solid #ccc;padding:5px 12px;text-align:center;font-size:13px;font-weight:bold}
+#controls{background:#fafaf8;border-bottom:1px solid #ccc;padding:6px 14px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.ctrl{display:flex;flex-direction:column;gap:2px}
+.ctrl-lbl{font-size:10px;color:#555}
+.ctrl-row{display:flex;align-items:center;gap:7px}
+.ctrl-val{font-size:12px;font-weight:bold;min-width:56px}
+input[type=range]{width:190px;accent-color:#7F77DD;cursor:pointer}
+input[type=number]{width:75px;padding:2px 5px;border:1px solid #bbb;border-radius:3px;font-size:12px}
+#resample-btn{padding:5px 16px;background:#7F77DD;color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px}
+#resample-btn:hover{background:#5a52bb}
+#eq-txt{font-family:'Courier New',monospace;font-size:10px;color:#444;line-height:1.5}
+#grid{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:3px;padding:3px;min-height:0}
+.panel{background:#f9f9f7;border:1px solid #ccc;border-radius:3px;overflow:hidden;position:relative}
+.panel canvas{position:absolute;inset:0;width:100%;height:100%}
+#stats-panel{background:#f9f9f7;border:1px solid #ccc;border-radius:3px;padding:12px 14px;overflow-y:auto}
+.srow{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px}
+.srow .lbl{font-size:11px;color:#444}
+.srow .val{font-size:11px;font-weight:bold}
+.shdr{font-size:11px;font-weight:bold;margin:8px 0 4px}
+.shdr:first-child{margin-top:0}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    Random Sampling with a Gaussian &mdash; p(y|&mu;,&sigma;&sup2;) [Eq 2.27] &nbsp;&nbsp;
+    <span id="hdr-params">&mu;=0.00 &nbsp; &sigma;=1.00 &nbsp; &sigma;&sup2;=1.00 &nbsp; n=300</span>
+  </div>
+  <div id="controls">
+    <div class="ctrl">
+      <div class="ctrl-lbl">Mean &mu; &isin; [&minus;4, 4]</div>
+      <div class="ctrl-row">
+        <input type="range" id="sl-mu" min="-400" max="400" value="0" step="1"/>
+        <span class="ctrl-val" id="lbl-mu">&mu; = 0.00</span>
+      </div>
+    </div>
+    <div class="ctrl">
+      <div class="ctrl-lbl">Std dev &sigma; &isin; [0.1, 4]</div>
+      <div class="ctrl-row">
+        <input type="range" id="sl-sig" min="10" max="400" value="100" step="1"/>
+        <span class="ctrl-val" id="lbl-sig">&sigma; = 1.00</span>
+      </div>
+    </div>
+    <div class="ctrl">
+      <div class="ctrl-lbl">n samples</div>
+      <div class="ctrl-row">
+        <input type="number" id="sp-n" min="10" max="10000" value="300" step="50"/>
+      </div>
+    </div>
+    <div class="ctrl">
+      <div class="ctrl-lbl">&nbsp;</div>
+      <button id="resample-btn">Resample</button>
+    </div>
+    <div class="ctrl">
+      <div class="ctrl-lbl">Equation 2.27:</div>
+      <div id="eq-txt">p(y|&mu;,&sigma;&sup2;) = 1/(&sigma;&radic;2&pi;) &middot; exp{ &minus;(y&minus;&mu;)&sup2; / (2&sigma;&sup2;) }</div>
+    </div>
+  </div>
+  <div id="grid">
+    <div class="panel"><canvas id="c-pdf"></canvas></div>
+    <div class="panel"><canvas id="c-cdf"></canvas></div>
+    <div class="panel"><canvas id="c-icdf"></canvas></div>
+    <div class="panel"><canvas id="c-hist"></canvas></div>
+    <div class="panel"><canvas id="c-heat"></canvas></div>
+    <div id="stats-panel"></div>
+  </div>
+</div>
+<script>
+// ════════════════════════════════════════════════════════════════════════════
+// model.js — GaussianModel (ported from model.py)
+// Pure math. No UI.  Implements Eq 2.27: p(y|μ,σ²) = 1/(σ√2π)·exp(−(y−μ)²/2σ²)
+// ════════════════════════════════════════════════════════════════════════════
+const MU_MIN=-4, MU_MAX=4, SIGMA_MIN=0.1, SIGMA_MAX=4;
+
+const Model = {
+  _mu: 0, _sigma: 1,
+  get mu()    { return this._mu; },
+  get sigma() { return this._sigma; },
+  set mu(v)    { this._mu    = Math.max(MU_MIN,    Math.min(MU_MAX,    isFinite(v)?v:0)); },
+  set sigma(v) { this._sigma = Math.max(SIGMA_MIN, Math.min(SIGMA_MAX, (isFinite(v)&&v>0)?v:1)); },
+
+  // Eq 2.27 — matches textbook symbol-for-symbol
+  pdf(yArr) {
+    const c = 1/(this._sigma*Math.sqrt(2*Math.PI));
+    return yArr.map(y => c * Math.exp(-0.5*((y-this._mu)/this._sigma)**2));
+  },
+  cdf(yArr) {
+    return yArr.map(y => 0.5*(1+_erf((y-this._mu)/(this._sigma*Math.SQRT2))));
+  },
+  inverseCDF(uArr) {
+    return uArr.map(u => this._mu + this._sigma * _probit(Math.max(1e-9,Math.min(1-1e-9,u))));
+  },
+  // Draw n samples via inverse-CDF transform (u ~ U(0,1) → x_s = F⁻¹(u))
+  sample(n) {
+    const u = Array.from({length:n}, ()=>Math.random());
+    return { samples: this.inverseCDF(u), u };
+  },
+  domain(nPts=500) {
+    return _linspace(this._mu - 4*this._sigma, this._mu + 4*this._sigma, nPts);
+  },
+  summary() {
+    return { mu:this._mu, sigma:this._sigma, sigma2:this._sigma**2 };
+  }
+};
+
+// ── Math helpers ─────────────────────────────────────────────────────────────
+function _linspace(a, b, n) {
+  const arr=[];
+  for(let i=0;i<n;i++) arr.push(a+(b-a)*i/(n-1));
+  return arr;
+}
+function _erf(x) {
+  const s=x<0?-1:1; x=Math.abs(x);
+  const t=1/(1+0.3275911*x);
+  return s*(1-(((((1.061405429*t-1.453152027)*t+1.421413741)*t-0.284496736)*t+0.254829592)*t)*Math.exp(-x*x));
+}
+function _probit(p) {
+  const a=[-3.969683028665376e+01,2.209460984245205e+02,-2.759285104469687e+02,1.383577518672690e+02,-3.066479806614716e+01,2.506628277459239e+00];
+  const b=[-5.447609879822406e+01,1.615858368580409e+02,-1.556989798598866e+02,6.680131188771972e+01,-1.328068155288572e+01];
+  const c=[-7.784894002430293e-03,-3.223964580411365e-01,-2.400758277161838e+00,-2.549732539343734e+00,4.374664141464968e+00,2.938163982698783e+00];
+  const d=[7.784695709041462e-03,3.224671290700398e-01,2.445134137142996e+00,3.754408661907416e+00];
+  const pL=0.02425,pH=1-pL; let q,r;
+  if(p<pL){ q=Math.sqrt(-2*Math.log(p)); return(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
+  else if(p<=pH){ q=p-0.5;r=q*q; return(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1); }
+  else{ q=Math.sqrt(-2*Math.log(1-p)); return-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
+}
+
+// ── Plasma colormap (matplotlib plasma, accurate) ─────────────────────────────
+const _PLASMA=[[0,[13,8,135]],[.1,[84,2,163]],[.2,[123,4,177]],[.3,[159,42,175]],
+  [.4,[192,72,158]],[.5,[219,100,130]],[.6,[240,130,103]],[.7,[252,163,73]],
+  [.8,[252,200,40]],[.9,[242,229,7]],[1,[240,249,33]]];
+function _plasma(t) {
+  t=Math.max(0,Math.min(1,t));
+  let i=0; while(i<_PLASMA.length-2&&t>_PLASMA[i+1][0])i++;
+  const [t0,c0]=_PLASMA[i],[t1,c1]=_PLASMA[i+1],f=(t-t0)/(t1-t0);
+  return `rgb(${Math.round(c0[0]+f*(c1[0]-c0[0]))},${Math.round(c0[1]+f*(c1[1]-c0[1]))},${Math.round(c0[2]+f*(c1[2]-c0[2]))})`;
+}
+// 8 plasma colors at linspace(0.2,0.85,8) — matches view.py cols
+const VIZ_COLS = _linspace(0.2,0.85,8).map(_plasma);
+
+// ════════════════════════════════════════════════════════════════════════════
+// view.js — GaussianView (ported from view.py)
+// Pure rendering. Receives computed arrays; draws six panels onto canvases.
+// ════════════════════════════════════════════════════════════════════════════
+
+// Colour palette — matches view.py exactly
+const BG='#f9f9f7', C_PDF='#7F77DD', C_CDF='#1D9E75', C_SAMPLE='#D85A30', C_HEAD='#3C3489';
+
+const View = {
+  // Resize canvas to match its CSS container, return ctx
+  _prep(id) {
+    const cv=document.getElementById(id);
+    const w=cv.parentElement.clientWidth, h=cv.parentElement.clientHeight;
+    cv.width=w; cv.height=h;
+    const ctx=cv.getContext('2d');
+    ctx.fillStyle=BG; ctx.fillRect(0,0,w,h);
+    return {ctx,W:w,H:h};
+  },
+  // Coordinate transform: data → pixel
+  _tr(W,H,m,xmin,xmax,ymin,ymax) {
+    const pw=W-m.l-m.r, ph=H-m.t-m.b;
+    return { px:x=>m.l+(x-xmin)/(xmax-xmin)*pw, py:y=>m.t+(1-(y-ymin)/(ymax-ymin))*ph,
+             pw,ph,W,H,m,xmin,xmax,ymin,ymax };
+  },
+  _spine(ctx,tr) {
+    ctx.strokeStyle='#99999966'; ctx.lineWidth=0.8;
+    ctx.beginPath(); ctx.moveTo(tr.m.l,tr.m.t); ctx.lineTo(tr.m.l,tr.m.t+tr.ph);
+    ctx.lineTo(tr.m.l+tr.pw,tr.m.t+tr.ph); ctx.stroke();
+  },
+  _xticks(ctx,tr,ticks) {
+    ctx.fillStyle='#444'; ctx.font='9px Arial'; ctx.textAlign='center'; ctx.textBaseline='top';
+    ctx.strokeStyle='#99999966'; ctx.lineWidth=0.7;
+    ticks.forEach(x=>{ const p=tr.px(x);
+      ctx.beginPath(); ctx.moveTo(p,tr.m.t+tr.ph); ctx.lineTo(p,tr.m.t+tr.ph+3); ctx.stroke();
+      ctx.fillText(Number.isInteger(x)?x:x.toFixed(1), p, tr.m.t+tr.ph+4); });
+  },
+  _yticks(ctx,tr,ticks) {
+    ctx.fillStyle='#444'; ctx.font='9px Arial'; ctx.textAlign='right'; ctx.textBaseline='middle';
+    ctx.strokeStyle='#99999966'; ctx.lineWidth=0.7;
+    ticks.forEach(y=>{ const p=tr.py(y);
+      ctx.beginPath(); ctx.moveTo(tr.m.l-3,p); ctx.lineTo(tr.m.l,p); ctx.stroke();
+      ctx.fillText(y.toFixed(2), tr.m.l-4, p); });
+  },
+  _labels(ctx,tr,xl,yl) {
+    ctx.fillStyle='#444'; ctx.font='10px Arial'; ctx.textAlign='center'; ctx.textBaseline='bottom';
+    ctx.fillText(xl, tr.m.l+tr.pw/2, tr.H-1);
+    ctx.save(); ctx.translate(9,tr.m.t+tr.ph/2); ctx.rotate(-Math.PI/2);
+    ctx.textBaseline='top'; ctx.fillText(yl,0,0); ctx.restore();
+  },
+  _title(ctx,tr,t1,t2) {
+    ctx.textAlign='center'; ctx.textBaseline='top'; ctx.fillStyle='#222';
+    ctx.font='bold 10px Arial'; ctx.fillText(t1, tr.m.l+tr.pw/2, 3);
+    if(t2){ ctx.font='9px Arial'; ctx.fillStyle='#555'; ctx.fillText(t2, tr.m.l+tr.pw/2, 15); }
+  },
+  _line(ctx,tr,xs,ys,col,lw=1.8,dash=[]) {
+    ctx.strokeStyle=col; ctx.lineWidth=lw; ctx.setLineDash(dash);
+    ctx.beginPath(); xs.forEach((x,i)=>{ const p=tr.px(x),q=tr.py(ys[i]); i?ctx.lineTo(p,q):ctx.moveTo(p,q); });
+    ctx.stroke(); ctx.setLineDash([]);
+  },
+  _fill(ctx,tr,xs,ys,col) {
+    ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(tr.px(xs[0]),tr.py(0));
+    xs.forEach((x,i)=>ctx.lineTo(tr.px(x),tr.py(ys[i])));
+    ctx.lineTo(tr.px(xs[xs.length-1]),tr.py(0)); ctx.closePath(); ctx.fill();
+  },
+  _arrow(ctx,x1,y1,x2,y2,col,lw=1.2) {
+    ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=lw;
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+    const a=Math.atan2(y2-y1,x2-x1),sz=6;
+    ctx.beginPath(); ctx.moveTo(x2,y2);
+    ctx.lineTo(x2-sz*Math.cos(a-.4),y2-sz*Math.sin(a-.4));
+    ctx.lineTo(x2-sz*Math.cos(a+.4),y2-sz*Math.sin(a+.4));
+    ctx.closePath(); ctx.fill();
+  },
+  _niceX(xmin,xmax) {
+    const t=[]; for(let x=Math.ceil(xmin);x<=Math.floor(xmax);x++) t.push(x);
+    if(t.length>9){ const s=Math.ceil(t.length/9); return t.filter((_,i)=>i%s===0); }
+    return t;
+  },
+  _autoY(ymax,n=4) { return Array.from({length:n+1},(_,i)=>Math.round(ymax*i/n*1000)/1000); },
+
+  // ── Panel 1 — PDF (draw_pdf) ─────────────────────────────────────────
+  draw_pdf(y, pdf_vals, mu, sigma) {
+    const {ctx,W,H}=this._prep('c-pdf');
+    const m={l:52,r:12,t:38,b:38};
+    const xmin=y[0],xmax=y[y.length-1],ymax=Math.max(...pdf_vals)*1.18;
+    const tr=this._tr(W,H,m,xmin,xmax,0,ymax);
+    this._fill(ctx,tr,y,pdf_vals,'rgba(127,119,221,0.15)');
+    this._line(ctx,tr,y,pdf_vals,C_PDF,2.0);
+    // dashed μ line
+    ctx.strokeStyle=C_PDF+'aa'; ctx.lineWidth=1.2; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(tr.px(mu),tr.py(0)); ctx.lineTo(tr.px(mu),tr.py(ymax*.97)); ctx.stroke(); ctx.setLineDash([]);
+    // μ text
+    const peak=Math.max(...pdf_vals);
+    ctx.fillStyle=C_PDF; ctx.font='9px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(`μ=${mu.toFixed(2)}`, tr.px(mu), tr.py(peak*.5));
+    this._spine(ctx,tr); this._xticks(ctx,tr,this._niceX(xmin,xmax));
+    this._yticks(ctx,tr,this._autoY(ymax,4));
+    this._labels(ctx,tr,'y  (domain)','p(y)');
+    this._title(ctx,tr,'PDF  p(y|μ,σ²)   Eq 2.27',`peak = ${peak.toFixed(3)}`);
+  },
+
+  // ── Panel 2 — CDF with inverse-CDF arrows (draw_cdf) ────────────────
+  draw_cdf(y, cdf_vals, samples_x, samples_u) {
+    const {ctx,W,H}=this._prep('c-cdf');
+    const m={l:52,r:12,t:38,b:38};
+    const xmin=y[0],xmax=y[y.length-1];
+    const tr=this._tr(W,H,m,xmin,xmax,-0.05,1.05);
+    this._line(ctx,tr,y,cdf_vals,C_CDF,2.0);
+    // 8 sample trajectories — matches view.py samples_x[:8], samples_u[:8]
+    samples_x.slice(0,8).forEach((xs,i)=>{
+      const u=samples_u[i], col=VIZ_COLS[i];
+      this._arrow(ctx, tr.px(xmin), tr.py(u), tr.px(xs)-1, tr.py(u), col, 1.2);
+      this._arrow(ctx, tr.px(xs), tr.py(u), tr.px(xs), tr.py(0.01)+2, col, 1.2);
+      ctx.fillStyle=col; ctx.beginPath(); ctx.arc(tr.px(xs),tr.py(u),4,0,2*Math.PI); ctx.fill();
+      const sq=4; ctx.fillRect(tr.px(xs)-sq/2, tr.py(0)-sq/2, sq, sq);
+    });
+    this._spine(ctx,tr); this._xticks(ctx,tr,this._niceX(xmin,xmax));
+    this._yticks(ctx,tr,[0,.2,.4,.6,.8,1.0]);
+    this._labels(ctx,tr,'y  (domain)','F(y)');
+    this._title(ctx,tr,'CDF  F(y)  =  ∫p(t)dt','u ~ U(0,1)  →  x_s = F⁻¹(u)');
+  },
+
+  // ── Panel 3 — Samples on domain (draw_icdf) ──────────────────────────
+  draw_icdf(samples_x, samples_u, y, pdf_vals) {
+    const {ctx,W,H}=this._prep('c-icdf');
+    const m={l:52,r:12,t:38,b:38};
+    const xmin=y[0],xmax=y[y.length-1],ymax=Math.max(...pdf_vals)*1.18;
+    const tr=this._tr(W,H,m,xmin,xmax,0,ymax);
+    this._fill(ctx,tr,y,pdf_vals,'rgba(127,119,221,0.08)');
+    this._line(ctx,tr,y,pdf_vals,C_PDF+'55',1.5);
+    // 8 dashed verticals — matches view.py samples_x[:8]
+    samples_x.slice(0,8).forEach((xs,i)=>{
+      const col=VIZ_COLS[i], px=tr.px(xs);
+      ctx.strokeStyle=col+'cc'; ctx.lineWidth=1.0; ctx.setLineDash([4,4]);
+      ctx.beginPath(); ctx.moveTo(px,tr.py(0)); ctx.lineTo(px,tr.py(ymax*.95)); ctx.stroke(); ctx.setLineDash([]);
+      const sq=5; ctx.fillStyle=col; ctx.fillRect(px-sq/2,tr.py(0)-sq/2,sq,sq);
+    });
+    this._spine(ctx,tr); this._xticks(ctx,tr,this._niceX(xmin,xmax));
+    this._yticks(ctx,tr,this._autoY(ymax,4));
+    this._labels(ctx,tr,'y  (domain)','p(y)');
+    this._title(ctx,tr,'Samples on domain','x_s = F⁻¹(u) — clustered near μ');
+  },
+
+  // ── Panel 4 — Histogram vs true PDF (draw_histogram) ────────────────
+  draw_histogram(samples, pdf_y, pdf_vals, n) {
+    const {ctx,W,H}=this._prep('c-hist');
+    const m={l:52,r:12,t:38,b:38};
+    const xmin=pdf_y[0],xmax=pdf_y[pdf_y.length-1];
+    const nBins=Math.max(15,Math.floor(n/15));
+    const bw=(xmax-xmin)/nBins;
+    const counts=new Array(nBins).fill(0);
+    samples.forEach(s=>{ const i=Math.floor((s-xmin)/bw); if(i>=0&&i<nBins)counts[i]++; });
+    const dens=counts.map(c=>c/(n*bw));
+    const ymax=Math.max(...dens,Math.max(...pdf_vals))*1.2;
+    const tr=this._tr(W,H,m,xmin,xmax,0,ymax);
+    counts.forEach((_,i)=>{
+      const x0=xmin+i*bw, px0=tr.px(x0), px1=tr.px(x0+bw), pyH=tr.py(dens[i]), py0=tr.py(0);
+      ctx.fillStyle=C_SAMPLE+'aa'; ctx.fillRect(px0+.5,pyH,px1-px0-1,py0-pyH);
+      ctx.strokeStyle='white'; ctx.lineWidth=0.4; ctx.strokeRect(px0+.5,pyH,px1-px0-1,py0-pyH);
+    });
+    this._line(ctx,tr,pdf_y,pdf_vals,C_PDF,1.8);
+    // legend
+    ctx.fillStyle=C_SAMPLE+'aa'; ctx.fillRect(tr.m.l+tr.pw-80,tr.m.t+8,10,10);
+    ctx.fillStyle=C_PDF; ctx.fillRect(tr.m.l+tr.pw-80,tr.m.t+22,10,3);
+    ctx.fillStyle='#444'; ctx.font='9px Arial'; ctx.textAlign='left'; ctx.textBaseline='top';
+    ctx.fillText('samples',   tr.m.l+tr.pw-67, tr.m.t+8);
+    ctx.fillText('true p(y)', tr.m.l+tr.pw-67, tr.m.t+20);
+    this._spine(ctx,tr); this._xticks(ctx,tr,this._niceX(xmin,xmax));
+    this._yticks(ctx,tr,this._autoY(ymax,4));
+    this._labels(ctx,tr,'y','density');
+    this._title(ctx,tr,`Histogram  n=${n}`,'vs true PDF');
+  },
+
+  // ── Panel 5 — Heatmap (draw_heatmap) ────────────────────────────────
+  draw_heatmap(samples, pdf_y, n) {
+    const {ctx,W,H}=this._prep('c-heat');
+    const m={l:52,r:12,t:38,b:52};
+    const xmin=pdf_y[0],xmax=pdf_y[pdf_y.length-1];
+    const nBins=60, bw=(xmax-xmin)/nBins;
+    const counts=new Array(nBins).fill(0);
+    samples.forEach(s=>{ const i=Math.floor((s-xmin)/bw); if(i>=0&&i<nBins)counts[i]++; });
+    const maxC=Math.max(...counts,1);
+    const pw=W-m.l-m.r, ph=H-m.t-m.b;
+    const stripH=Math.floor(ph*.55), cellW=pw/nBins;
+    counts.forEach((c,i)=>{ ctx.fillStyle=_plasma(c/maxC); ctx.fillRect(m.l+i*cellW,m.t,Math.ceil(cellW)+.5,stripH); });
+    ctx.strokeStyle='#aaa'; ctx.lineWidth=.5; ctx.strokeRect(m.l,m.t,pw,stripH);
+    // rug scatter — matches view.py scatter at y=-0.45 (below strip)
+    const rugY=m.t+stripH+6;
+    ctx.fillStyle=C_SAMPLE+'55';
+    samples.forEach(s=>{ const px=m.l+(s-xmin)/(xmax-xmin)*pw; if(px>=m.l&&px<=m.l+pw){ ctx.beginPath();ctx.arc(px,rugY,1.2,0,2*Math.PI);ctx.fill(); } });
+    // x axis
+    const axY=m.t+stripH+18;
+    ctx.strokeStyle='#99999966'; ctx.lineWidth=.8;
+    ctx.beginPath(); ctx.moveTo(m.l,axY); ctx.lineTo(m.l+pw,axY); ctx.stroke();
+    ctx.fillStyle='#444'; ctx.font='9px Arial'; ctx.textAlign='center'; ctx.textBaseline='top';
+    this._niceX(xmin,xmax).forEach(x=>{ const px=m.l+(x-xmin)/(xmax-xmin)*pw;
+      ctx.beginPath(); ctx.moveTo(px,axY); ctx.lineTo(px,axY+3); ctx.stroke();
+      ctx.fillText(x.toFixed(0),px,axY+4); });
+    ctx.font='10px Arial'; ctx.textBaseline='bottom'; ctx.fillText('y  (domain)',m.l+pw/2,H-1);
+    // colorbar
+    const cbY=axY+22, cbH=8;
+    const g=ctx.createLinearGradient(m.l,0,m.l+pw,0);
+    g.addColorStop(0,'rgb(13,8,135)'); g.addColorStop(.25,'rgb(159,42,175)');
+    g.addColorStop(.5,'rgb(219,100,130)'); g.addColorStop(.75,'rgb(252,163,73)');
+    g.addColorStop(1,'rgb(240,249,33)');
+    ctx.fillStyle=g; ctx.fillRect(m.l,cbY,pw,cbH);
+    ctx.strokeStyle='#aaa'; ctx.lineWidth=.5; ctx.strokeRect(m.l,cbY,pw,cbH);
+    ctx.fillStyle='#444'; ctx.font='8px Arial'; ctx.textAlign='center'; ctx.textBaseline='top';
+    [0,.25,.5,.75,1].forEach(t=>ctx.fillText(Math.round(t*maxC),m.l+t*pw,cbY+cbH+2));
+    ctx.font='9px Arial'; ctx.fillText('sample count',m.l+pw/2,cbY+cbH+13);
+    // title
+    ctx.textAlign='center'; ctx.textBaseline='top'; ctx.fillStyle='#222';
+    ctx.font='bold 10px Arial'; ctx.fillText(`Heatmap — sample density  n=${n}`,m.l+pw/2,3);
+    ctx.font='9px Arial'; ctx.fillStyle='#555'; ctx.fillText('Brighter = more samples landed here',m.l+pw/2,15);
+  },
+
+  // ── Panel 6 — Stats table (draw_stats) ──────────────────────────────
+  draw_stats(samples, summary, n) {
+    const sMean=samples.reduce((a,b)=>a+b,0)/samples.length;
+    const sStd=Math.sqrt(samples.reduce((a,b)=>a+(b-sMean)**2,0)/samples.length);
+    const rows=[
+      {hdr:'PARAMETERS'},
+      {lbl:'μ  (true mean)',       val:summary.mu.toFixed(4),           col:C_PDF},
+      {lbl:'σ  (true std)',        val:summary.sigma.toFixed(4),        col:C_PDF},
+      {lbl:'σ²  (true variance)',  val:summary.sigma2.toFixed(4),       col:C_PDF},
+      {sep:true},
+      {hdr:'SAMPLE ESTIMATES'},
+      {lbl:'n  (samples)',         val:`${n}`,                          col:C_CDF},
+      {lbl:'sample mean  x̄',      val:sMean.toFixed(4),                col:C_CDF},
+      {lbl:'sample std   s',       val:sStd.toFixed(4),                 col:C_CDF},
+      {sep:true},
+      {hdr:'ERROR'},
+      {lbl:'|μ − x̄|',             val:Math.abs(summary.mu-sMean).toFixed(4),    col:C_SAMPLE},
+      {lbl:'|σ − s|',              val:Math.abs(summary.sigma-sStd).toFixed(4),  col:C_SAMPLE},
+    ];
+    document.getElementById('stats-panel').innerHTML=
+      '<div style="font-size:11px;font-weight:bold;color:#222;margin-bottom:8px">Parameter vs sample estimates</div>'
+      +rows.map(r=>{
+        if(r.sep) return '<div style="height:6px"></div>';
+        if(r.hdr) return `<div class="shdr" style="color:${C_HEAD}">${r.hdr}</div>`;
+        return `<div class="srow"><span class="lbl">${r.lbl}</span><span class="val" style="color:${r.col}">${r.val}</span></div>`;
+      }).join('');
+  },
+
+  set_title(mu, sigma, n) {
+    document.getElementById('hdr-params').textContent=
+      `μ=${mu.toFixed(2)}   σ=${sigma.toFixed(2)}   σ²=${(sigma**2).toFixed(2)}   n=${n}`;
+  },
+  refresh() {} // no-op in browser (canvas draws are immediate)
+};
+
+// ════════════════════════════════════════════════════════════════════════════
+// controller.js — GaussianController (ported from controller.py)
+// Wires controls to Model and View. Zero math, zero direct canvas calls.
+// ════════════════════════════════════════════════════════════════════════════
+const Controller = {
+  n_samples: 300,
+  _busy: false,
+  _timer: null,
+
+  // ── Debounce (matches QTimer 40ms in controller.py) ──────────────────
+  _schedule() { clearTimeout(this._timer); this._timer=setTimeout(()=>this._do_update(),40); },
+
+  // ── Slots ─────────────────────────────────────────────────────────────
+  _on_mu(raw) {
+    Model.mu = raw/100;
+    document.getElementById('lbl-mu').textContent=`μ = ${Model.mu.toFixed(2)}`;
+    this._schedule();
+  },
+  _on_sigma(raw) {
+    Model.sigma = raw/100;
+    document.getElementById('lbl-sig').textContent=`σ = ${Model.sigma.toFixed(2)}`;
+    this._schedule();
+  },
+  _on_n(val) {
+    this.n_samples = Math.max(10,Math.min(10000,parseInt(val)||300));
+    document.getElementById('sp-n').value=this.n_samples;
+    this._schedule();
+  },
+
+  // ── Update pipeline — matches controller.py _do_update() ─────────────
+  _do_update() {
+    if(this._busy) return;
+    this._busy=true;
+    try {
+      const m=Model, n=this.n_samples;
+      // Compute (model layer)
+      const y          = m.domain();
+      const pdf_vals   = m.pdf(y);
+      const cdf_vals   = m.cdf(y);
+      const {samples, u} = m.sample(n);
+      const summary    = m.summary();
+      // Render (view layer)
+      View.set_title(m.mu, m.sigma, n);
+      View.draw_pdf(y, pdf_vals, m.mu, m.sigma);
+      View.draw_cdf(y, cdf_vals, samples, u);
+      View.draw_icdf(samples, u, y, pdf_vals);
+      View.draw_histogram(samples, y, pdf_vals, n);
+      View.draw_heatmap(samples, y, n);
+      View.draw_stats(samples, summary, n);
+      View.refresh();
+    } finally {
+      this._busy=false;
+    }
+  },
+
+  // ── Init ──────────────────────────────────────────────────────────────
+  init() {
+    document.getElementById('sl-mu').addEventListener('input', e=>this._on_mu(+e.target.value));
+    document.getElementById('sl-sig').addEventListener('input', e=>this._on_sigma(+e.target.value));
+    document.getElementById('sp-n').addEventListener('change', e=>this._on_n(e.target.value));
+    document.getElementById('resample-btn').addEventListener('click', ()=>this._schedule());
+    new ResizeObserver(()=>this._schedule()).observe(document.getElementById('grid'));
+    this._do_update(); // first draw
+  }
+};
+
+Controller.init();
+</script>
+</body>
+</html>
