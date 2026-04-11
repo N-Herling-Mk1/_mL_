@@ -9,34 +9,13 @@ html, body {
   font-family: 'IBM Plex Mono', monospace;
 }
 
-/* ── scene ── */
+/* ── scene: title + cube centred, no image ── */
 #scene {
   position: relative;
   width: 100vw; height: 100vh;
   display: flex; flex-direction: column;
   align-items: center; justify-content: center;
-  gap: 4px;
-}
-
-/* pull button up so it kisses the bottom of the image */
-#btn-wrap { margin-top: -16px; }
-
-/* ── image / glitch wrapper ── */
-#img-wrap {
-  position: relative;
-  width: min(820px, 96vw);
-  aspect-ratio: 16 / 6;
-  flex-shrink: 0;
-  overflow: hidden;
-  border-radius: 6px;
-}
-
-#hero-img {
-  width: 100%; height: 100%;
-  object-fit: cover;
-  object-position: center 42%;
-  display: block;
-  border-radius: 6px;
+  gap: 24px;
 }
 
 /* ── title ── */
@@ -46,15 +25,9 @@ html, body {
   font-weight: 800;
   letter-spacing: 0.20em;
   text-transform: uppercase;
-
-  /* band-sweep: gradient slides across text via background-clip */
   background: linear-gradient(
     90deg,
-    #2a4a5a 25%,
-    #00e5cc 45%,
-    #e0f8f4 50%,
-    #00e5cc 55%,
-    #2a4a5a 75%
+    #2a4a5a 25%, #00e5cc 45%, #e0f8f4 50%, #00e5cc 55%, #2a4a5a 75%
   );
   background-size: 250% 100%;
   -webkit-background-clip: text;
@@ -71,11 +44,9 @@ html, body {
 /* ── button wrap ── */
 #btn-wrap {
   position: relative;
-  width: 220px;
-  height: 220px;
+  width: 280px; height: 280px;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: center; justify-content: center;
   flex-shrink: 0;
 }
 
@@ -88,23 +59,22 @@ html, body {
   overflow: visible;
 }
 
-.arc-g { transform-origin: 110px 110px; }
+.arc-g { transform-origin: 140px 140px; }
 .arc   { fill: none; stroke-linecap: round; }
 
 .arc-a {
   stroke: #00e5cc;
   stroke-width: 3;
-  stroke-dasharray: 170 341;
+  stroke-dasharray: 235 469;
   opacity: 0.92;
 }
 .arc-b {
   stroke: #ff6a00;
   stroke-width: 2.5;
-  stroke-dasharray: 110 503;
+  stroke-dasharray: 140 677;
   opacity: 0.82;
 }
 
-/* static tick marks at 12 / 3 / 6 / 9 o'clock on the outer ring */
 .tick { stroke: #00e5cc44; stroke-width: 1.5; stroke-linecap: round; }
 
 @keyframes spin-cw  { to { transform: rotate(360deg);  } }
@@ -116,18 +86,17 @@ html, body {
 #btn-wrap:hover .arc-a-g { animation-duration: 1.2s; }
 #btn-wrap:hover .arc-b-g { animation-duration: 2s;   }
 
-/* ── cube scene (perspective container, clickable) ── */
+/* ── cube scene ── */
 #cube-scene {
   position: relative;
-  width: 120px; height: 120px;
-  perspective: 700px;
+  width: 160px; height: 160px;
+  perspective: 800px;
   cursor: pointer;
   z-index: 1;
 }
 
-/* ── cube ── */
 #cube {
-  width: 120px; height: 120px;
+  width: 160px; height: 160px;
   position: relative;
   transform-style: preserve-3d;
   animation: cube-spin 9s linear infinite;
@@ -141,70 +110,58 @@ html, body {
 /* ── faces ── */
 .face {
   position: absolute;
-  width: 120px; height: 120px;
+  width: 160px; height: 160px;
   background: linear-gradient(160deg, #0a1e2e 0%, #040d18 100%);
   border: 1px solid #00e5cc22;
   display: flex; flex-direction: column;
   align-items: center; justify-content: center;
-  gap: 6px;
+  gap: 8px;
   font-family: 'IBM Plex Mono', monospace;
 }
 
-/* face geometry */
-.face-front  { transform: rotateY(0deg)    translateZ(60px); }
-.face-back   { transform: rotateY(180deg)  translateZ(60px); }
-.face-right  { transform: rotateY(90deg)   translateZ(60px); }
-.face-left   { transform: rotateY(-90deg)  translateZ(60px); }
-.face-top    { transform: rotateX(90deg)   translateZ(60px); }
-.face-bottom { transform: rotateX(-90deg)  translateZ(60px); }
+.face-front  { transform: rotateY(0deg)   translateZ(80px); }
+.face-back   { transform: rotateY(180deg) translateZ(80px); }
+.face-right  { transform: rotateY(90deg)  translateZ(80px); }
+.face-left   { transform: rotateY(-90deg) translateZ(80px); }
+.face-top    { transform: rotateX(90deg)  translateZ(80px); }
+.face-bottom { transform: rotateX(-90deg) translateZ(80px); }
 
-/* labeled faces — brighter border + corner L-brackets via pseudo */
 .face-front, .face-right, .face-back {
   border-color: #00e5cc55;
-  box-shadow: inset 0 0 22px #00e5cc08;
+  box-shadow: inset 0 0 28px #00e5cc08;
 }
 
-/* top-left corner bracket */
+/* corner brackets */
 .face-front::before, .face-right::before, .face-back::before {
-  content: '';
-  position: absolute;
-  top: 7px; left: 7px;
-  width: 14px; height: 14px;
+  content: ''; position: absolute;
+  top: 9px; left: 9px; width: 18px; height: 18px;
   border-top: 1.5px solid #00e5cc66;
   border-left: 1.5px solid #00e5cc66;
   pointer-events: none;
 }
-/* bottom-right corner bracket */
 .face-front::after, .face-right::after, .face-back::after {
-  content: '';
-  position: absolute;
-  bottom: 7px; right: 7px;
-  width: 14px; height: 14px;
+  content: ''; position: absolute;
+  bottom: 9px; right: 9px; width: 18px; height: 18px;
   border-bottom: 1.5px solid #00e5cc66;
   border-right: 1.5px solid #00e5cc66;
   pointer-events: none;
 }
 
-/* face text */
 .face-enter {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  color: #00e5cc;
-  text-shadow: 0 0 12px #00e5cc66;
+  font-size: 18px; font-weight: 700;
+  letter-spacing: 0.18em; color: #00e5cc;
+  text-shadow: 0 0 14px #00e5cc66;
 }
 .face-sep {
-  width: 44px; height: 1px;
+  width: 56px; height: 1px;
   background: linear-gradient(90deg, transparent, #00e5cc55, transparent);
   flex-shrink: 0;
 }
 .face-code {
-  font-size: 9px;
-  letter-spacing: 0.22em;
-  color: #00e5cc77;
+  font-size: 11px; letter-spacing: 0.22em; color: #00e5cc77;
 }
 
-/* ── hover state — pulse scale on scene, face brightens ── */
+/* ── hover: scale pulse + face glow ── */
 .cube-hovered {
   animation: cube-pulse 1.4s ease-in-out infinite;
 }
@@ -216,11 +173,8 @@ html, body {
 
 .cube-hovered .face-front {
   border-color: #00e5ccaa;
-  box-shadow:
-    inset 0 0 28px #00e5cc14,
-    0 0 22px #00e5cc22;
+  box-shadow: inset 0 0 32px #00e5cc14, 0 0 26px #00e5cc22;
 }
-
 
 /* ── fade-out overlay ── */
 #fade-out {
