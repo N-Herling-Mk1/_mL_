@@ -1,22 +1,14 @@
-/* ── Splash — arc button logic + HELIX_GLITCH integration ───────────────────
-   glitch.js (HELIX_GLITCH) handles:
-     • Loading assets/fcml_hero.png onto #glitch-canvas
-     • RGB chromatic-aberration + CRT-scanline idle animation (auto mode)
-   splash.js handles:
-     • Counter-rotating arc button
-     • Click: stop auto → align arcs → triggerOnce (quick jitter) → fade → navigate
+/* ── Splash — cube spin, arc rings, navigate ────────────────────────────────
+   No external dependencies. Cube is the main attraction.
  ──────────────────────────────────────────────────────────────────────────── */
 
-const btn    = document.getElementById('enter-btn');
-const fadeEl = document.getElementById('fade-out');
-const arcAg  = document.querySelector('.arc-a-g');
-const arcBg  = document.querySelector('.arc-b-g');
+const cubeScene = document.getElementById('cube-scene');
+const cube      = document.getElementById('cube');
+const fadeEl    = document.getElementById('fade-out');
+const arcAg     = document.querySelector('.arc-a-g');
+const arcBg     = document.querySelector('.arc-b-g');
 
-// ── Init HELIX glitch on the canvas ─────────────────────────────────────────
-// auto:true in DEFAULTS → glitch fires every 3–7 s while waiting on splash
-HELIX_GLITCH.init('glitch-canvas');
-
-// ── Arc alignment helpers ────────────────────────────────────────────────────
+// ── Arc helpers ──────────────────────────────────────────────────────────────
 function getRotationDeg(el) {
   const mat = new DOMMatrix(window.getComputedStyle(el).transform);
   return Math.atan2(mat.b, mat.a) * 180 / Math.PI;
@@ -24,37 +16,49 @@ function getRotationDeg(el) {
 
 function freezeArc(el) {
   const angle = getRotationDeg(el);
-  el.style.animation = 'none';
-  el.style.transform = `rotate(${angle}deg)`;
-  el.style.transformOrigin = '94px 94px';
-  void el.getBoundingClientRect(); // flush
+  el.style.animation      = 'none';
+  el.style.transform      = `rotate(${angle}deg)`;
+  el.style.transformOrigin = '110px 110px';
+  void el.getBoundingClientRect();
 }
 
 function alignArcs(onDone) {
   freezeArc(arcAg);
   freezeArc(arcBg);
-
   arcAg.style.transition = 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)';
   arcBg.style.transition = 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)';
   arcAg.style.transform  = 'rotate(0deg)';
   arcBg.style.transform  = 'rotate(180deg)';
-
   setTimeout(onDone, 480);
 }
 
-// ── Button click: stop auto → align arcs → jitter → fade → navigate ─────────
-btn.addEventListener('click', () => {
-  if (btn.disabled) return;
-  btn.disabled = true;
+// ── Cube hover: freeze mid-spin → snap front face flush + pulse ──────────────
+cubeScene.addEventListener('mouseenter', () => {
+  const current = window.getComputedStyle(cube).transform;
+  cube.style.transition = 'none';
+  cube.style.animation  = 'none';
+  cube.style.transform  = current;
+  void cube.getBoundingClientRect();
+  cube.style.transition = 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)';
+  cube.style.transform  = 'rotateX(0deg) rotateY(0deg)';
+  cubeScene.classList.add('cube-hovered');
+});
 
-  // Stop the idle auto-glitch cleanly
-  HELIX_GLITCH.setAuto(false);
+cubeScene.addEventListener('mouseleave', () => {
+  cubeScene.classList.remove('cube-hovered');
+  cube.style.transition = 'none';
+  cube.style.transform  = '';
+  cube.style.animation  = '';
+});
+
+// ── Click: align arcs → fade → navigate ─────────────────────────────────────
+let navigating = false;
+cubeScene.addEventListener('click', () => {
+  if (navigating) return;
+  navigating = true;
 
   alignArcs(() => {
-    // Quick one-shot channel-jitter (no scanline) for the transition beat
-    HELIX_GLITCH.triggerOnce(() => {
-      fadeEl.classList.add('go');
-      setTimeout(() => { window.location.href = 'main.html'; }, 520);
-    });
+    fadeEl.classList.add('go');
+    setTimeout(() => { window.location.href = 'main.html'; }, 520);
   });
 });

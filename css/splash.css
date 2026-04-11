@@ -15,23 +15,28 @@ html, body {
   width: 100vw; height: 100vh;
   display: flex; flex-direction: column;
   align-items: center; justify-content: center;
-  gap: 8px;
+  gap: 4px;
 }
+
+/* pull button up so it kisses the bottom of the image */
+#btn-wrap { margin-top: -16px; }
 
 /* ── image / glitch wrapper ── */
 #img-wrap {
   position: relative;
-  /* constrain by width AND height so nothing overflows */
-  width: min(780px, 92vw, 62vh);
-  aspect-ratio: 1 / 1;
+  width: min(820px, 96vw);
+  aspect-ratio: 16 / 6;
   flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 6px;
 }
 
-/* HELIX_GLITCH canvas fills the wrapper */
-#glitch-canvas {
+#hero-img {
   width: 100%; height: 100%;
+  object-fit: cover;
+  object-position: center 42%;
   display: block;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
 /* ── title ── */
@@ -66,8 +71,8 @@ html, body {
 /* ── button wrap ── */
 #btn-wrap {
   position: relative;
-  width: 188px;
-  height: 188px;
+  width: 220px;
+  height: 220px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -83,21 +88,24 @@ html, body {
   overflow: visible;
 }
 
-.arc-g { transform-origin: 94px 94px; }
+.arc-g { transform-origin: 110px 110px; }
 .arc   { fill: none; stroke-linecap: round; }
 
 .arc-a {
   stroke: #00e5cc;
   stroke-width: 3;
-  stroke-dasharray: 150 294;
-  opacity: 0.90;
+  stroke-dasharray: 170 341;
+  opacity: 0.92;
 }
 .arc-b {
   stroke: #ff6a00;
   stroke-width: 2.5;
-  stroke-dasharray: 100 430;
-  opacity: 0.80;
+  stroke-dasharray: 110 503;
+  opacity: 0.82;
 }
+
+/* static tick marks at 12 / 3 / 6 / 9 o'clock on the outer ring */
+.tick { stroke: #00e5cc44; stroke-width: 1.5; stroke-linecap: round; }
 
 @keyframes spin-cw  { to { transform: rotate(360deg);  } }
 @keyframes spin-ccw { to { transform: rotate(-360deg); } }
@@ -108,63 +116,111 @@ html, body {
 #btn-wrap:hover .arc-a-g { animation-duration: 1.2s; }
 #btn-wrap:hover .arc-b-g { animation-duration: 2s;   }
 
-/* ── circular button ── */
-#enter-btn {
+/* ── cube scene (perspective container, clickable) ── */
+#cube-scene {
   position: relative;
-  z-index: 1;
-  width: 126px; height: 126px;
-  border-radius: 50%;
-
-  /* richer fill — dark radial gradient instead of flat */
-  background: radial-gradient(circle at 50% 38%, #0d2235, #040d18);
-
-  /* solid border with permanent glow */
-  border: 1.5px solid #00e5cc88;
-  box-shadow:
-    0 0 18px #00e5cc18,
-    0 0 40px #00e5cc0a,
-    inset 0 1px 0 #00e5cc22;
-
-  color: #00e5cc;
-  font-family: 'IBM Plex Mono', monospace;
-  font-size: 11px; font-weight: 500;
-  letter-spacing: 0.10em;
-  text-transform: uppercase;
+  width: 120px; height: 120px;
+  perspective: 700px;
   cursor: pointer;
+  z-index: 1;
+}
+
+/* ── cube ── */
+#cube {
+  width: 120px; height: 120px;
+  position: relative;
+  transform-style: preserve-3d;
+  animation: cube-spin 9s linear infinite;
+}
+
+@keyframes cube-spin {
+  0%   { transform: rotateX(18deg) rotateY(0deg); }
+  100% { transform: rotateX(18deg) rotateY(360deg); }
+}
+
+/* ── faces ── */
+.face {
+  position: absolute;
+  width: 120px; height: 120px;
+  background: linear-gradient(160deg, #0a1e2e 0%, #040d18 100%);
+  border: 1px solid #00e5cc22;
   display: flex; flex-direction: column;
   align-items: center; justify-content: center;
   gap: 6px;
-  transition: border-color 0.2s, box-shadow 0.2s, color 0.2s;
-  overflow: hidden;
+  font-family: 'IBM Plex Mono', monospace;
 }
 
-.btn-icon  { font-size: 22px; line-height: 1; }
-.btn-label { font-size: 11px; line-height: 1.5; text-align: center; }
+/* face geometry */
+.face-front  { transform: rotateY(0deg)    translateZ(60px); }
+.face-back   { transform: rotateY(180deg)  translateZ(60px); }
+.face-right  { transform: rotateY(90deg)   translateZ(60px); }
+.face-left   { transform: rotateY(-90deg)  translateZ(60px); }
+.face-top    { transform: rotateX(90deg)   translateZ(60px); }
+.face-bottom { transform: rotateX(-90deg)  translateZ(60px); }
 
-#enter-btn::before {
+/* labeled faces — brighter border + corner L-brackets via pseudo */
+.face-front, .face-right, .face-back {
+  border-color: #00e5cc55;
+  box-shadow: inset 0 0 22px #00e5cc08;
+}
+
+/* top-left corner bracket */
+.face-front::before, .face-right::before, .face-back::before {
   content: '';
-  position: absolute; inset: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, #00e5cc14 0%, transparent 65%);
-  animation: pulse-glow 3s ease-in-out infinite;
+  position: absolute;
+  top: 7px; left: 7px;
+  width: 14px; height: 14px;
+  border-top: 1.5px solid #00e5cc66;
+  border-left: 1.5px solid #00e5cc66;
+  pointer-events: none;
+}
+/* bottom-right corner bracket */
+.face-front::after, .face-right::after, .face-back::after {
+  content: '';
+  position: absolute;
+  bottom: 7px; right: 7px;
+  width: 14px; height: 14px;
+  border-bottom: 1.5px solid #00e5cc66;
+  border-right: 1.5px solid #00e5cc66;
   pointer-events: none;
 }
 
-@keyframes pulse-glow {
-  0%, 100% { opacity: 0.5; transform: scale(0.92); }
-  50%       { opacity: 1;   transform: scale(1.08); }
+/* face text */
+.face-enter {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #00e5cc;
+  text-shadow: 0 0 12px #00e5cc66;
+}
+.face-sep {
+  width: 44px; height: 1px;
+  background: linear-gradient(90deg, transparent, #00e5cc55, transparent);
+  flex-shrink: 0;
+}
+.face-code {
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  color: #00e5cc77;
 }
 
-#btn-wrap:hover #enter-btn {
-  border-color: #00e5cccc;
+/* ── hover state — pulse scale on scene, face brightens ── */
+.cube-hovered {
+  animation: cube-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes cube-pulse {
+  0%, 100% { transform: scale(1.00); }
+  50%       { transform: scale(1.07); }
+}
+
+.cube-hovered .face-front {
+  border-color: #00e5ccaa;
   box-shadow:
-    0 0 28px #00e5cc33,
-    0 0 56px #00e5cc14,
-    inset 0 1px 0 #00e5cc44;
-  color: #fff;
+    inset 0 0 28px #00e5cc14,
+    0 0 22px #00e5cc22;
 }
 
-#enter-btn:active { transform: scale(0.96); }
 
 /* ── fade-out overlay ── */
 #fade-out {
