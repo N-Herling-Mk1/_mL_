@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Binomial Distribution Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" id="MathJax-script" async></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --ink:#1a1a1a; --ink2:#444; --ink3:#888;
+    --rule:#e0ddd8; --bg:#faf9f7; --bg2:#f2f0ec;
+    --accent:#2a5fa5; --accent2:#c0392b; --win:#1a7a4a;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--ink); font-size:14px; line-height:1.6; }
+
+  header {
+    border-bottom:1px solid var(--rule);
+    padding:0.8rem 1.5rem;
+    display:flex; align-items:baseline; gap:1rem;
+  }
+  header h1 { font-family:'Lora',serif; font-size:17px; font-weight:600; }
+  header span { font-size:11px; color:var(--ink3); font-family:'DM Mono',monospace; }
+
+  /* TOP HALF */
+  .top {
+    display:grid;
+    grid-template-columns:280px 1fr;
+    height:420px;
+    border-bottom:1px solid var(--rule);
+  }
+
+  /* CONTROLS */
+  .controls {
+    padding:1rem 1.1rem;
+    border-right:1px solid var(--rule);
+    overflow-y:auto;
+    display:flex; flex-direction:column; gap:0;
+  }
+  .mode-tabs {
+    display:flex; border:1px solid var(--rule);
+    border-radius:6px; overflow:hidden; margin-bottom:1rem;
+  }
+  .tab {
+    flex:1; padding:5px 8px; background:transparent; border:none;
+    cursor:pointer; font-size:11px; font-family:'DM Sans',sans-serif;
+    color:var(--ink3);
+  }
+  .tab:not(:last-child) { border-right:1px solid var(--rule); }
+  .tab.active { background:var(--ink); color:#fff; font-weight:500; }
+
+  .panel { display:none; }
+  .panel.active { display:block; }
+
+  .sec-label {
+    font-size:10px; font-family:'DM Mono',monospace;
+    color:var(--ink3); text-transform:uppercase;
+    letter-spacing:0.6px; margin-bottom:0.5rem;
+  }
+  .ctrl-row { display:flex; align-items:center; gap:8px; margin-bottom:0.6rem; }
+  .ctrl-row label { font-size:11px; color:var(--ink3); font-family:'DM Mono',monospace; min-width:22px; }
+  .ctrl-row input[type=range] { flex:1; accent-color:var(--accent); }
+  .ctrl-row .val { font-size:12px; font-weight:500; font-family:'DM Mono',monospace; min-width:34px; text-align:right; color:var(--accent); }
+
+  hr.div { border:none; border-top:1px solid var(--rule); margin:0.8rem 0; }
+
+  .metrics { display:flex; flex-direction:column; gap:6px; }
+  .metric {
+    background:var(--bg2); border:1px solid var(--rule);
+    border-radius:6px; padding:0.4rem 0.7rem;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .metric .ml { font-size:10px; color:var(--ink3); font-family:'DM Mono',monospace; }
+  .metric .mv { font-size:17px; font-weight:500; font-family:'Lora',serif; color:var(--ink); }
+  .metric.win .mv { color:var(--win); }
+  .metric.lose .mv { color:var(--accent2); }
+  .breakdown {
+    font-size:10px; color:var(--ink3); font-family:'DM Mono',monospace;
+    padding:4px 7px; background:var(--bg2); border-radius:4px;
+    margin-top:5px; line-height:1.5;
+  }
+
+  /* CHART AREA */
+  .chart-area { display:flex; flex-direction:row; overflow:hidden; }
+  .chart-col {
+    display:flex; flex-direction:column;
+    padding:1rem 1.25rem;
+    aspect-ratio:5/4;
+    max-width:560px;
+    min-width:280px;
+    flex-shrink:0;
+  }
+  .chart-top { display:flex; justify-content:flex-end; margin-bottom:0.5rem; }
+  .legend { display:flex; gap:14px; font-size:12px; color:var(--ink2); }
+  .legend span { display:flex; align-items:center; gap:5px; }
+  .dot { width:10px; height:10px; border-radius:2px; flex-shrink:0; }
+  .chart-wrap { position:relative; flex:1; }
+  .chart-note {
+    font-size:11px; color:var(--ink2);
+    font-family:'DM Mono',monospace;
+    margin-top:0.4rem;
+    background:var(--bg2);
+    border:1px solid var(--rule);
+    border-radius:4px;
+    padding:4px 10px;
+    line-height:1.5;
+  }
+
+  /* SIDEBAR */
+  .chart-sidebar {
+    flex:1;
+    background:#fff;
+    border-left:1px solid var(--rule);
+    padding:1.5rem 1.75rem;
+    display:flex; flex-direction:column; justify-content:center;
+    overflow:hidden;
+  }
+  .sidebar-tag {
+    font-size:10px; font-family:'DM Mono',monospace;
+    color:var(--ink3); text-transform:uppercase;
+    letter-spacing:0.8px; margin-bottom:0.4rem;
+  }
+  .sidebar-title {
+    font-family:'Lora',serif; font-size:22px; font-weight:600;
+    color:var(--ink); line-height:1.3; margin-bottom:0.75rem;
+  }
+  .sidebar-body { font-size:13px; color:var(--ink2); line-height:1.8; }
+  .sidebar-body .kw {
+    font-family:'DM Mono',monospace; font-size:11px;
+    background:var(--bg2); padding:1px 5px;
+    border-radius:3px; color:var(--accent);
+  }
+
+  /* GAME BAR */
+  .game-bar {
+    background:var(--bg2); border-bottom:1px solid var(--rule);
+    padding:0.5rem 1.5rem;
+    display:flex; gap:2rem; align-items:center; flex-wrap:wrap;
+  }
+  .gb-label { font-size:10px; font-family:'DM Mono',monospace; color:var(--ink3); text-transform:uppercase; letter-spacing:0.5px; }
+  .gc { display:flex; align-items:center; gap:7px; }
+  .gc span { font-size:11px; color:var(--ink3); font-family:'DM Mono',monospace; white-space:nowrap; }
+  .gc input[type=range] { width:85px; accent-color:var(--win); }
+  .gc .gv { font-size:12px; font-weight:500; font-family:'DM Mono',monospace; color:var(--win); min-width:26px; }
+
+  /* EQUATIONS */
+  .eq-section { background:#fff; }
+  .eq-nav {
+    display:flex; align-items:stretch;
+    border-bottom:1px solid var(--rule);
+    overflow-x:auto; padding:0 1.5rem;
+  }
+  .eq-nav-label {
+    font-size:10px; font-family:'DM Mono',monospace; color:var(--ink3);
+    text-transform:uppercase; letter-spacing:0.6px;
+    display:flex; align-items:center; margin-right:1rem;
+    white-space:nowrap; padding:0.6rem 0;
+  }
+  .eq-btn {
+    padding:0.6rem 0.9rem; background:transparent; border:none;
+    border-bottom:2px solid transparent; cursor:pointer;
+    font-size:12px; font-family:'DM Sans',sans-serif;
+    color:var(--ink3); white-space:nowrap;
+  }
+  .eq-btn:hover { color:var(--ink2); }
+  .eq-btn.active { color:var(--accent); border-bottom-color:var(--accent); font-weight:500; }
+
+  .eq-body { padding:1rem 1.5rem; }
+  .eq-panel { display:none; }
+  .eq-panel.active { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; align-items:start; }
+  .eq-panel.wide.active { grid-template-columns:1fr; }
+
+  .eq-title { font-family:'Lora',serif; font-size:14px; font-weight:600; margin-bottom:0.4rem; }
+  .eq-math {
+    background:var(--bg); border-left:3px solid var(--accent);
+    padding:0.65rem 1rem; border-radius:0 4px 4px 0;
+    overflow-x:auto; font-size:14px; margin-bottom:0.4rem;
+  }
+  .eq-desc { font-size:13px; color:var(--ink2); line-height:1.7; }
+  .eq-desc .term { font-family:'DM Mono',monospace; font-size:11px; background:var(--bg2); padding:1px 4px; border-radius:3px; color:var(--accent); }
+  .var-table { width:100%; border-collapse:collapse; font-size:12px; margin-top:0.5rem; }
+  .var-table td { padding:3px 5px; vertical-align:top; }
+  .var-table td:first-child { font-family:'DM Mono',monospace; color:var(--accent); white-space:nowrap; width:1%; }
+  .var-table td:last-child { color:var(--ink2); }
+  .tag { display:inline-block; font-size:10px; font-family:'DM Mono',monospace; padding:1px 5px; border-radius:3px; margin-left:4px; }
+  .tag.m1 { background:#e8edf7; color:var(--accent); }
+  .tag.m2 { background:#fef3e2; color:#b7600a; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Binomial Distribution Explorer</h1>
+  <span>FCML § 3.1 — Rogers &amp; Girolami</span>
+</header>
+
+<!-- TOP: controls | chart -->
+<div class="top">
+  <div class="controls">
+    <div class="mode-tabs">
+      <button class="tab active" onclick="switchMode('m1',this)">Mode 1 — Estimate r̂</button>
+      <button class="tab" onclick="switchMode('m2',this)">Mode 2 — Visualize PMF</button>
+    </div>
+
+    <!-- MODE 1 -->
+    <div id="m1" class="panel active">
+      <div class="sec-label">Observed data</div>
+      <div class="ctrl-row">
+        <label>N</label>
+        <input type="range" min="1" max="100" value="10" step="1" id="m1N" oninput="updateM1()">
+        <span class="val" id="m1Nval">10</span>
+      </div>
+      <div class="ctrl-row">
+        <label>y</label>
+        <input type="range" min="0" max="10" value="9" step="1" id="m1y" oninput="updateM1()">
+        <span class="val" id="m1yval">9</span>
+      </div>
+      <hr class="div">
+      <div class="sec-label">Results</div>
+      <div class="metrics">
+        <div class="metric">
+          <span class="ml">r̂ = y / N</span>
+          <span class="mv" id="rhat">0.900</span>
+        </div>
+        <div class="metric" id="mWin">
+          <span class="ml" id="mWinLabel">P(win | r̂)</span>
+          <span class="mv" id="pwin">—</span>
+        </div>
+        <div class="metric" id="mRet">
+          <span class="ml">Expected return</span>
+          <span class="mv" id="eret">—</span>
+        </div>
+      </div>
+      <div class="breakdown" id="eretBD">—</div>
+    </div>
+
+    <!-- MODE 2 -->
+    <div id="m2" class="panel">
+      <div class="sec-label">Model parameters</div>
+      <div class="ctrl-row">
+        <label>r</label>
+        <input type="range" min="0.01" max="0.99" value="0.50" step="0.01" id="m2r" oninput="updateM2()">
+        <span class="val" id="m2rval">0.50</span>
+      </div>
+      <div class="ctrl-row">
+        <label>N</label>
+        <input type="range" min="1" max="60" value="10" step="1" id="m2N" oninput="updateM2()">
+        <span class="val" id="m2Nval">10</span>
+      </div>
+      <hr class="div">
+      <div class="sec-label">Distribution stats</div>
+      <div class="metrics">
+        <div class="metric">
+          <span class="ml">Mode (peak y)</span>
+          <span class="mv" id="m2mode">5</span>
+        </div>
+        <div class="metric">
+          <span class="ml">E[Y] = r · N</span>
+          <span class="mv" id="m2mean">5.0</span>
+        </div>
+        <div class="metric" id="m2WinCard">
+          <span class="ml" id="m2WinLabel">P(win | r)</span>
+          <span class="mv" id="m2pwin">—</span>
+        </div>
+        <div class="metric" id="m2RetCard">
+          <span class="ml">Expected return</span>
+          <span class="mv" id="m2eret">—</span>
+        </div>
+      </div>
+      <div class="breakdown" id="eretBD2">—</div>
+    </div>
+  </div>
+
+  <!-- CHART -->
+  <div class="chart-area">
+    <div class="chart-col">
+      <div class="chart-top">
+        <div class="legend">
+          <span><span class="dot" style="background:#1a7a4a;"></span><span id="legwin">Win (Y ≤ 6)</span></span>
+          <span><span class="dot" style="background:#2a5fa5;"></span><span id="leglose">Lose (Y &gt; 6)</span></span>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="mainChart" role="img" aria-label="Binomial probability mass function"></canvas>
+      </div>
+      <p class="chart-note" id="chartNote">Bars sum to 1. Green = win outcome.</p>
+    </div>
+
+    <div class="chart-sidebar">
+      <div class="sidebar-tag">Ch. 3 — FCML</div>
+      <div class="sidebar-title">The Bayesian Approach to Machine Learning</div>
+      <div class="sidebar-body">
+        This explorer covers the <span class="kw">coin game</span> example from §3.1. The stall owner tosses a coin N times — you win if heads count ≤ k.<br><br>
+        <strong>Mode 1</strong> treats the problem as <span class="kw">parameter estimation</span>: given observed tosses (N, y), compute the maximum likelihood estimate <span class="kw">r̂ = y/N</span>.<br><br>
+        <strong>Mode 2</strong> treats it as <span class="kw">forward modeling</span>: given a fixed <span class="kw">r</span> and <span class="kw">N</span>, visualize the full distribution of outcomes P(Y = y).<br><br>
+        The key insight driving Chapter 3: a single <span class="kw">r̂</span> from 10 tosses is fragile. The Bayesian approach instead maintains a full posterior distribution p(r | data).
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- GAME CONDITIONS -->
+<div class="game-bar">
+  <span class="gb-label">Game conditions</span>
+  <div class="gc">
+    <span>Game N</span>
+    <input type="range" min="1" max="30" value="10" step="1" id="gN" oninput="syncGame()">
+    <span class="gv" id="gNval">10</span>
+  </div>
+  <div class="gc">
+    <span>Win if Y ≤</span>
+    <input type="range" min="0" max="10" value="6" step="1" id="gThr" oninput="syncGame()">
+    <span class="gv" id="gThrval">6</span>
+  </div>
+  <div class="gc">
+    <span>Stake ($)</span>
+    <input type="range" min="1" max="20" value="1" step="1" id="gStake" oninput="syncGame()">
+    <span class="gv" id="gStakeval">$1</span>
+  </div>
+</div>
+
+<!-- EQUATIONS -->
+<div class="eq-section">
+  <div class="eq-nav">
+    <span class="eq-nav-label">Equations</span>
+    <button class="eq-btn active" onclick="showEq('e1',this)">Binomial PMF</button>
+    <button class="eq-btn" onclick="showEq('e2',this)">Combinations</button>
+    <button class="eq-btn" onclick="showEq('e3',this)">Log-likelihood</button>
+    <button class="eq-btn" onclick="showEq('e4',this)">MLE derivation</button>
+    <button class="eq-btn" onclick="showEq('e5',this)">Expected return</button>
+    <button class="eq-btn" onclick="showEq('e6',this)">Normalization</button>
+    <button class="eq-btn" onclick="showEq('e7',this)">Live P(X=1), P(X=0)</button>
+  </div>
+
+  <div class="eq-body">
+
+    <div id="e1" class="eq-panel active">
+      <div>
+        <div class="eq-title">Binomial PMF <span class="tag m2">Mode 2</span></div>
+        <div class="eq-math">\[P(Y = y \mid r, N) = \binom{N}{y}\, r^{\,y}(1-r)^{N-y}\]</div>
+        <div class="eq-desc">Probability of exactly <span class="term">y</span> heads in <span class="term">N</span> independent tosses where each lands heads with probability <span class="term">r</span>. Mode 2 plots this for every y = 0, 1, …, N.</div>
+      </div>
+      <div>
+        <table class="var-table">
+          <tr><td>N</td><td>total tosses</td></tr>
+          <tr><td>y</td><td>heads observed (0 … N)</td></tr>
+          <tr><td>r</td><td>P(heads) on one toss</td></tr>
+          <tr><td>\(\binom{N}{y}\)</td><td>ways to arrange y heads in N slots</td></tr>
+          <tr><td>\(r^y\)</td><td>probability the y heads occur</td></tr>
+          <tr><td>\((1-r)^{N-y}\)</td><td>probability the N−y tails occur</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div id="e2" class="eq-panel">
+      <div>
+        <div class="eq-title">Combinations</div>
+        <div class="eq-math">\[\binom{N}{y} = \frac{N!}{y!\,(N-y)!}\]</div>
+        <div class="eq-desc">Counts distinct arrangements of <span class="term">y</span> heads in <span class="term">N</span> tosses. Without this factor we'd only compute one ordering — but HHT, HTH, and THH are all "2 heads from 3 tosses."</div>
+      </div>
+      <div>
+        <div class="eq-desc"><strong>Example — N=4, y=2:</strong>
+          <div class="eq-math" style="font-size:13px;">\[\binom{4}{2}=\frac{4!}{2!\,2!}=6\]</div>
+          The 6 arrangements: HHTT, HTHT, HTTH, THHT, THTH, TTHH.
+        </div>
+      </div>
+    </div>
+
+    <div id="e3" class="eq-panel">
+      <div>
+        <div class="eq-title">Log-likelihood <span class="tag m1">Mode 1</span></div>
+        <div class="eq-math">\[L = \log\binom{N}{y} + y\log r + (N-y)\log(1-r)\]</div>
+        <div class="eq-desc">Log converts the product into a sum, making differentiation easy. We maximize <span class="term">L</span> over <span class="term">r</span> to find the most plausible value given the observed data.</div>
+      </div>
+      <div>
+        <div class="eq-desc">The <span class="term">log C(N,y)</span> term is constant in <span class="term">r</span> — it vanishes when we differentiate. Only the last two terms determine the optimum.</div>
+      </div>
+    </div>
+
+    <div id="e4" class="eq-panel wide">
+      <div>
+        <div class="eq-title">MLE derivation <span class="tag m1">Mode 1</span></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;align-items:start;">
+          <div>
+            <div class="eq-math">\[\frac{\partial L}{\partial r}=\frac{y}{r}-\frac{N-y}{1-r}=0\]</div>
+            <div class="eq-desc">Differentiate, set to zero, solve:</div>
+            <div class="eq-math">\[y(1-r)=r(N-y)\;\Rightarrow\;\hat{r}=\frac{y}{N}\]</div>
+          </div>
+          <div>
+            <div class="eq-desc">The MLE is simply the observed fraction of heads — the most intuitive answer possible. <span class="term">r̂</span> is an <em>estimate</em> of the true unknown <span class="term">r</span>. With only 10 tosses it can be far from the truth, motivating the Bayesian treatment in §3.1.2.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="e5" class="eq-panel">
+      <div>
+        <div class="eq-title">Expected return</div>
+        <div class="eq-math">\[\mathbb{E}[\text{return}]=+S\cdot P(\text{win})-S\cdot P(\text{loss})\]</div>
+        <div class="eq-math">\[=S\bigl(2\,P(Y\leq k)-1\bigr)\]</div>
+        <div class="eq-desc">Gain <span class="term">$S</span> if Y ≤ k, lose <span class="term">$S</span> otherwise. Since P(win) + P(loss) = 1, the two-term form simplifies to the compact expression above.</div>
+      </div>
+      <div>
+        <div class="eq-desc"><strong>Decision rule:</strong> play if E[return] &gt; 0, i.e. P(win) &gt; 0.5.<br><br>
+        At r=0.5, N=10, k=6: P(win)≈82.8% → E = +$0.656<br>
+        At r=0.9, N=10, k=6: P(win)≈1.3% → E = −$0.975</div>
+      </div>
+    </div>
+
+    <div id="e6" class="eq-panel">
+      <div>
+        <div class="eq-title">Normalization</div>
+        <div class="eq-math">\[\sum_{y=0}^{N}P(Y=y\mid r,N)=1\]</div>
+        <div class="eq-desc">All bars sum to exactly 1 for any <span class="term">r</span> and <span class="term">N</span> — the PMF is a proper probability distribution. This is the discrete analogue of <span class="term">∫p(x)dx = 1</span>.</div>
+      </div>
+      <div>
+        <div class="eq-desc">Follows from the binomial theorem: \((r+(1-r))^N=1\). Every toss sequence must land <em>somewhere</em> between 0 and N heads — all possibilities are accounted for.</div>
+      </div>
+    </div>
+
+    <div id="e7" class="eq-panel wide">
+      <div>
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.6rem;">
+          <div class="eq-title" style="margin:0;">Win &amp; loss probabilities — live</div>
+          <div style="display:flex; border:1px solid var(--rule); border-radius:5px; overflow:hidden;">
+            <button id="toggleEq" class="tab active" style="font-size:11px; padding:4px 12px;" onclick="setE7View('eq')">Equations</button>
+            <button id="toggleTbl" class="tab" style="font-size:11px; padding:4px 12px; border-left:1px solid var(--rule);" onclick="setE7View('tbl')">Term tables</button>
+          </div>
+        </div>
+
+        <!-- EQUATIONS VIEW -->
+        <div id="e7eq">
+          <div style="display:grid; grid-template-columns:1fr; gap:0.75rem;">
+            <div class="eq-math" id="liveP1">\[P(X=1)=P(Y\leq 6\mid 0.9,\,10)=\sum_{y=0}^{6}\binom{10}{y}(0.9)^{y}(0.1)^{10-y}\approx 0.0128\]</div>
+            <div class="eq-math" id="liveP0">\[P(X=0)=P(Y\geq 7\mid 0.9,\,10)=1-P(X=1)\approx 0.9872\]</div>
+          </div>
+          <div class="eq-desc" style="margin-top:0.6rem;">
+            Values update live. <span class="term">r</span> is r̂ in Mode 1, chosen r in Mode 2. <span class="term">N</span> and <span class="term">k</span> from game conditions.
+          </div>
+        </div>
+
+        <!-- TABLES VIEW -->
+        <div id="e7tbl" style="display:none;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.25rem;">
+            <div>
+              <div style="font-size:11px; font-family:'DM Mono',monospace; color:var(--win); margin-bottom:0.4rem;" id="tblP1title">P(X=1) = P(Y ≤ 6 | 0.900, 10)</div>
+              <table id="tblP1" style="width:100%; border-collapse:collapse; font-size:11px; font-family:'DM Mono',monospace;">
+                <thead>
+                  <tr style="border-bottom:1px solid var(--rule);">
+                    <th style="text-align:right; padding:3px 6px; color:var(--ink3); font-weight:500;">y</th>
+                    <th style="text-align:right; padding:3px 6px; color:var(--ink3); font-weight:500;">C(N,y)</th>
+                    <th style="text-align:right; padding:3px 6px; color:var(--ink3); font-weight:500;">r^y</th>
+                    <th style="text-align:right; padding:3px 6px; color:var(--ink3); font-weight:500;">(1-r)^(N-y)</th>
+                    <th style="text-align:right; padding:3px 6px; color:var(--ink3); font-weight:500;">P(Y=y)</th>
+                  </tr>
+                </thead>
+                <tbody id="tblP1body"></tbody>
+                <tfoot>
+                  <tr style="border-top:1px solid var(--rule);">
+                    <td colspan="4" style="padding:3px 6px; color:var(--ink3);">Sum</td>
+                    <td id="tblP1sum" style="text-align:right; padding:3px 6px; font-weight:500; color:var(--win);"></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <div>
+              <div style="font-size:11px; font-family:'DM Mono',monospace; color:var(--accent2); margin-bottom:0.4rem;" id="tblP0title">P(X=0) = P(Y ≥ 7 | 0.900, 10)</div>
+              <table id="tblP0" style="width:100%; border-collapse:collapse; font-size:11px; font-family:'DM Mono',monospace;">
+                <thead>
+                  <tr style="border-bottom:1px solid var(--rule);">
+                    <th style="text-align:right; padding:3px 6px; color:var(--ink3); font-weight:500;">y</th>
+                    <th style="text-align:right; padding:3px 6px; color:var(--ink3); font-weight:500;">C(N,y)</th>
+                    <th style="text-align:right; padding:3px 6px; color:var(--ink3); font-weight:500;">r^y</th>
+                    <th style="text-align:right; padding:3px 6px; color:var(--ink3); font-weight:500;">(1-r)^(N-y)</th>
+                    <th style="text-align:right; padding:3px 6px; color:var(--ink3); font-weight:500;">P(Y=y)</th>
+                  </tr>
+                </thead>
+                <tbody id="tblP0body"></tbody>
+                <tfoot>
+                  <tr style="border-top:1px solid var(--rule);">
+                    <td colspan="4" style="padding:3px 6px; color:var(--ink3);">Sum</td>
+                    <td id="tblP0sum" style="text-align:right; padding:3px 6px; font-weight:500; color:var(--accent2);"></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+function logFact(n){let s=0;for(let i=2;i<=n;i++)s+=Math.log(i);return s;}
+function logC(N,y){return logFact(N)-logFact(y)-logFact(N-y);}
+function pmf(N,r,y){
+  if(r<=0)return y===0?1:0;
+  if(r>=1)return y===N?1:0;
+  return Math.exp(logC(N,y)+y*Math.log(r)+(N-y)*Math.log(1-r));
+}
+function pWin(r,N,thr){let p=0;for(let y=0;y<=Math.min(thr,N);y++)p+=pmf(N,r,y);return Math.min(p,1);}
+function expRet(pw,s){return s*pw-s*(1-pw);}
+function bdStr(pw,s){
+  const pl=1-pw,net=expRet(pw,s);
+  return '+$'+s+' \u00d7 '+(pw*100).toFixed(1)+'% \u2212 $'+s+' \u00d7 '+(pl*100).toFixed(1)+'% = '+(net>=0?'+':'')+'$'+net.toFixed(2);
+}
+
+let e7view='eq';
+function setE7View(v){
+  e7view=v;
+  document.getElementById('e7eq').style.display=v==='eq'?'block':'none';
+  document.getElementById('e7tbl').style.display=v==='tbl'?'block':'none';
+  document.getElementById('toggleEq').className='tab'+(v==='eq'?' active':'');
+  document.getElementById('toggleTbl').className='tab'+(v==='tbl'?' active':'');
+}
+
+function comb(N,y){
+  if(y===0||y===N)return 1;
+  let r=1;
+  for(let i=0;i<y;i++){r=r*(N-i)/(i+1);}
+  return Math.round(r);
+}
+
+function fmtSci(v){
+  if(v===0)return '0';
+  const e=Math.floor(Math.log10(Math.abs(v)));
+  const m=(v/Math.pow(10,e)).toFixed(3);
+  return e===0?m:m+'e'+e;
+}
+
+function buildTableRows(N,r,yFrom,yTo){
+  const cd=(1-r);
+  let rows='', sum=0;
+  for(let y=yFrom;y<=yTo;y++){
+    const c=comb(N,y);
+    const ry=Math.pow(r,y);
+    const cry=Math.pow(cd,N-y);
+    const p=c*ry*cry;
+    sum+=p;
+    const bg=y%2===0?'':'background:var(--bg2);';
+    rows+=`<tr style="${bg}">
+      <td style="text-align:right;padding:3px 6px;">${y}</td>
+      <td style="text-align:right;padding:3px 6px;">${c}</td>
+      <td style="text-align:right;padding:3px 6px;">${ry.toFixed(4)}</td>
+      <td style="text-align:right;padding:3px 6px;">${fmtSci(cry)}</td>
+      <td style="text-align:right;padding:3px 6px;">${p.toFixed(5)}</td>
+    </tr>`;
+  }
+  return {rows, sum};
+}
+
+function updateLiveEq(r,N,thr,pw){
+  const rd=r.toFixed(3), cd=(1-r).toFixed(3), pl=1-pw;
+
+  // equations
+  const p1=document.getElementById('liveP1');
+  const p0=document.getElementById('liveP0');
+  if(p1&&p0){
+    p1.innerHTML='\\[P(X=1)=P(Y\\leq '+thr+'\\mid '+rd+',\\,'+N+')=\\sum_{y=0}^{'+thr+'}\\binom{'+N+'}{y}('+rd+')^{y}('+cd+')^{'+N+'-y}\\approx '+pw.toFixed(4)+'\\]';
+    p0.innerHTML='\\[P(X=0)=P(Y\\geq '+(thr+1)+'\\mid '+rd+',\\,'+N+')=1-P(X=1)\\approx '+pl.toFixed(4)+'\\]';
+    if(window.MathJax)MathJax.typesetPromise([p1,p0]);
+  }
+
+  // tables
+  const t1=document.getElementById('tblP1body');
+  const t0=document.getElementById('tblP0body');
+  if(!t1||!t0)return;
+
+  const win=buildTableRows(N,r,0,Math.min(thr,N));
+  const lose=buildTableRows(N,r,Math.min(thr,N)+1,N);
+
+  t1.innerHTML=win.rows;
+  t0.innerHTML=lose.rows;
+  document.getElementById('tblP1sum').textContent=win.sum.toFixed(5);
+  document.getElementById('tblP0sum').textContent=lose.sum.toFixed(5);
+  document.getElementById('tblP1title').textContent='P(X=1) = P(Y \u2264 '+thr+' | '+rd+', '+N+')';
+  document.getElementById('tblP0title').textContent='P(X=0) = P(Y \u2265 '+(thr+1)+' | '+rd+', '+N+')';
+}
+
+const WIN='#1a7a4a',LOSE='#2a5fa5';
+let chart=null,currentMode='m1';
+
+function gp(){
+  return{gN:+document.getElementById('gN').value,thr:+document.getElementById('gThr').value,stake:+document.getElementById('gStake').value};
+}
+
+function syncGame(){
+  const{gN,thr,stake}=gp();
+  const thrEl=document.getElementById('gThr');
+  thrEl.max=gN;
+  const cT=Math.min(thr,gN); thrEl.value=cT;
+  document.getElementById('gNval').textContent=gN;
+  document.getElementById('gThrval').textContent=cT;
+  document.getElementById('gStakeval').textContent='$'+stake;
+  document.getElementById('legwin').textContent='Win (Y \u2264 '+cT+')';
+  document.getElementById('leglose').textContent='Lose (Y > '+cT+')';
+  document.getElementById('mWinLabel').textContent='P(Y \u2264 '+cT+' | r\u0302)';
+  document.getElementById('m2WinLabel').textContent='P(Y \u2264 '+cT+' | r)';
+  if(currentMode==='m1')updateM1();else updateM2();
+}
+
+function makeChart(){
+  return new Chart(document.getElementById('mainChart'),{
+    type:'bar',
+    data:{labels:[],datasets:[{data:[],backgroundColor:[],borderWidth:0}]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>'P(Y='+c.label+') = '+c.parsed.y.toFixed(4)}}},
+      scales:{
+        x:{ticks:{font:{size:11,family:'DM Mono'},autoSkip:true,maxTicksLimit:22,maxRotation:0},grid:{display:false},title:{display:true,text:'y (number of heads)',font:{size:11}}},
+        y:{min:0,ticks:{font:{size:11}},title:{display:true,text:'P(Y = y)',font:{size:11}}}
+      }
+    }
+  });
+}
+
+function fillChart(N,r,thr){
+  const labels=[],data=[],colors=[];
+  for(let y=0;y<=N;y++){
+    labels.push(y);
+    data.push(parseFloat(pmf(N,r,y).toFixed(5)));
+    colors.push(y<=thr?WIN:LOSE);
+  }
+  chart.data.labels=labels;
+  chart.data.datasets[0].data=data;
+  chart.data.datasets[0].backgroundColor=colors;
+  chart.update('none');
+}
+
+function updateM1(){
+  const{gN,thr,stake}=gp();
+  const N=+document.getElementById('m1N').value;
+  const ys=document.getElementById('m1y');
+  ys.max=N;const y=Math.min(+ys.value,N);ys.value=y;
+  document.getElementById('m1Nval').textContent=N;
+  document.getElementById('m1yval').textContent=y;
+  const r=y/N;
+  document.getElementById('rhat').textContent=r.toFixed(3);
+  const pw=pWin(r,gN,thr);
+  document.getElementById('pwin').textContent=(pw*100).toFixed(1)+'%';
+  document.getElementById('mWin').className='metric '+(pw>=0.5?'win':'lose');
+  const net=expRet(pw,stake);
+  document.getElementById('eret').textContent=(net>=0?'+':'')+'$'+net.toFixed(2);
+  document.getElementById('mRet').className='metric '+(net>=0?'win':'lose');
+  document.getElementById('eretBD').textContent=bdStr(pw,stake);
+  document.getElementById('chartNote').textContent='r\u0302='+r.toFixed(3)+' (y='+y+' / N='+N+'). Win evaluated on game N='+gN+'.';
+  fillChart(gN,r,thr);
+  updateLiveEq(r,gN,thr,pw);
+}
+
+function updateM2(){
+  const{gN,thr,stake}=gp();
+  const r=+document.getElementById('m2r').value;
+  const N=+document.getElementById('m2N').value;
+  document.getElementById('m2rval').textContent=r.toFixed(2);
+  document.getElementById('m2Nval').textContent=N;
+  let mode=0,maxP=-1;
+  for(let y=0;y<=N;y++){const p=pmf(N,r,y);if(p>maxP){maxP=p;mode=y;}}
+  document.getElementById('m2mode').textContent=mode;
+  document.getElementById('m2mean').textContent=(r*N).toFixed(2);
+  const pw=pWin(r,gN,thr);
+  document.getElementById('m2pwin').textContent=(pw*100).toFixed(1)+'%';
+  document.getElementById('m2WinCard').className='metric '+(pw>=0.5?'win':'lose');
+  const net=expRet(pw,stake);
+  document.getElementById('m2eret').textContent=(net>=0?'+':'')+'$'+net.toFixed(2);
+  document.getElementById('m2RetCard').className='metric '+(net>=0?'win':'lose');
+  document.getElementById('eretBD2').textContent=bdStr(pw,stake);
+  document.getElementById('chartNote').textContent='N='+N+' bars shown. Win evaluated on game N='+gN+'.';
+  fillChart(N,r,thr);
+  updateLiveEq(r,gN,thr,pw);
+}
+
+function switchMode(id,btn){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.mode-tabs .tab').forEach(b=>b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+  currentMode=id;
+  if(id==='m1')updateM1();else updateM2();
+}
+
+function showEq(id,btn){
+  document.querySelectorAll('.eq-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.eq-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+  if(window.MathJax)MathJax.typesetPromise();
+}
+
+window.addEventListener('load',()=>{
+  chart=makeChart();
+  syncGame();
+});
+</script>
+</body>
+</html>

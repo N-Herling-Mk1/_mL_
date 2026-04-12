@@ -101,11 +101,11 @@ const chapters = {
       { section: "2.2.1 Random variables",
         title:   "Random Sampling with a Gaussian",
         lang:    "interactive",
-        file:    "content/random_sampling_gaussian.html" },
+        file:    "content/ch2/random_sampling_gaussian.html" },
       { section: "2.5.4 Multivariate Gaussian",
         title:   "Gaussian Explorer",
         lang:    "interactive",
-        file:    "content/gaussian_explorer_adaptive.html" },
+        file:    "content/ch2/gaussian_explorer_adaptive.html" },
       { section: "2.8.2 Maximum likelihood",
         title:   "MLE — Gaussian noise model",
         lang:    "python",
@@ -154,6 +154,9 @@ const chapters = {
       ]},
     ],
     programs: [
+      { section: "3.1.1 Counting heads",
+        title:   "Binomial Distribution Explorer",
+        file:    "content/ch3/binomial_explorer.html" },
       { section: "3.1.2 The Bayesian way",
         title:   "Beta-Binomial posterior update",
         lang:    "python",
@@ -429,8 +432,8 @@ function renderAllPrograms() {
     html += `
       <div style="margin-bottom:28px">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid #1e2530">
-          <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:${col};background:${col}11;border:1px solid ${col}44;padding:2px 8px;border-radius:3px;letter-spacing:0.06em">${ch.tag}</span>
-          <span style="font-size:13px;font-weight:600;color:#c9d1d9">${ch.title}</span>
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:20px;color:${col};background:${col}11;border:1px solid ${col}44;padding:5px 20px;border-radius:5px;letter-spacing:0.06em">${ch.tag}</span>
+          <span style="font-size:20px;font-weight:600;color:#c9d1d9">${ch.title}</span>
         </div>
         ${ch.programs.map(p => {
           if (p.file) {
