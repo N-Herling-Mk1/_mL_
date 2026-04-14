@@ -19,10 +19,18 @@ html, body {
   overflow: visible;
 }
 
-/* ── title ── */
+/* ── title — two centred lines ── */
 #title {
   position: relative;
   z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.title-line {
   font-family: 'Syne', sans-serif;
   font-size: clamp(16px, 2.4vw, 26px);
   font-weight: 800;
@@ -37,6 +45,7 @@ html, body {
   background-clip: text;
   -webkit-text-fill-color: transparent;
   animation: title-sweep 5s ease-in-out infinite;
+  display: block;
 }
 
 @keyframes title-sweep {
@@ -180,10 +189,6 @@ html, body {
 @keyframes cube-pulse {
   0%, 100% { transform: scale(1.00); }
   50%       { transform: scale(1.07); }
-}
-
-.cube-hovered .face-front {
-  /* Edge glow handled by JS applyEdgeGlow — keep face clean */
 }
 
 /* ── fade-out overlay ── */

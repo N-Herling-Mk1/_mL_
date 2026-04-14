@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Marginalisation Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" id="MathJax-script" async></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --ink:#1a1a1a; --ink2:#444; --ink3:#888;
+    --rule:#e0ddd8; --bg:#faf9f7; --bg2:#f2f0ec;
+    --accent:#2a5fa5; --accent2:#c0392b; --win:#1a7a4a;
+    --orange:#c96a00; --purple:#6b3fa0;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--ink); font-size:14px; line-height:1.6; }
+
+  header {
+    border-bottom:1px solid var(--rule);
+    padding:0.8rem 1.5rem;
+    display:flex; align-items:baseline; gap:1rem;
+  }
+  header h1 { font-family:'Lora',serif; font-size:17px; font-weight:600; }
+  header span { font-size:11px; color:var(--ink3); font-family:'DM Mono',monospace; }
+
+  .top {
+    display:grid;
+    grid-template-columns:290px 1fr;
+    height:440px;
+    border-bottom:1px solid var(--rule);
+  }
+
+  /* CONTROLS */
+  .controls {
+    padding:1rem 1.1rem;
+    border-right:1px solid var(--rule);
+    overflow-y:auto;
+    display:flex; flex-direction:column; gap:0;
+  }
+  .sec-label {
+    font-size:10px; font-family:'DM Mono',monospace;
+    color:var(--ink3); text-transform:uppercase;
+    letter-spacing:0.6px; margin-bottom:0.5rem; margin-top:0.75rem;
+  }
+  .sec-label:first-child { margin-top:0; }
+  .ctrl-row { display:flex; align-items:center; gap:8px; margin-bottom:0.55rem; }
+  .ctrl-row label { font-size:11px; color:var(--ink3); font-family:'DM Mono',monospace; min-width:48px; }
+  .ctrl-row input[type=range] { flex:1; accent-color:var(--accent); }
+  .ctrl-row .val { font-size:12px; font-weight:500; font-family:'DM Mono',monospace; min-width:34px; text-align:right; color:var(--accent); }
+
+  hr.div { border:none; border-top:1px solid var(--rule); margin:0.6rem 0; }
+
+  .metrics { display:flex; flex-direction:column; gap:5px; margin-top:0.25rem; }
+  .metric {
+    background:var(--bg2); border:1px solid var(--rule);
+    border-radius:6px; padding:0.35rem 0.7rem;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .metric .ml { font-size:10px; color:var(--ink3); font-family:'DM Mono',monospace; }
+  .metric .mv { font-size:16px; font-weight:500; font-family:'Lora',serif; color:var(--ink); }
+  .metric.win .mv { color:var(--win); }
+  .metric.lose .mv { color:var(--accent2); }
+  .metric.hi .mv { color:var(--purple); }
+
+  .post-tag {
+    display:inline-block; font-size:10px; font-family:'DM Mono',monospace;
+    padding:2px 8px; border-radius:4px; margin-top:4px;
+    background:#ede8f7; color:var(--purple);
+  }
+
+  /* CHART AREA */
+  .chart-area { display:flex; flex-direction:row; overflow:hidden; }
+  .chart-col {
+    display:flex; flex-direction:column;
+    padding:0.9rem 1.1rem;
+    aspect-ratio:5/4;
+    max-width:580px; min-width:300px;
+    flex-shrink:0;
+  }
+  .chart-top { display:flex; justify-content:flex-end; margin-bottom:0.4rem; }
+  .legend { display:flex; gap:12px; font-size:11px; color:var(--ink2); flex-wrap:wrap; }
+  .legend span { display:flex; align-items:center; gap:4px; }
+  .dot { width:10px; height:10px; border-radius:2px; flex-shrink:0; }
+  .chart-wrap { position:relative; flex:1; }
+  .chart-note {
+    font-size:11px; color:var(--ink2);
+    font-family:'DM Mono',monospace;
+    margin-top:0.35rem;
+    background:var(--bg2); border:1px solid var(--rule);
+    border-radius:4px; padding:4px 10px; line-height:1.5;
+  }
+
+  /* SIDEBAR */
+  .chart-sidebar {
+    flex:1; background:#fff;
+    border-left:1px solid var(--rule);
+    padding:1.25rem 1.5rem;
+    display:flex; flex-direction:column; justify-content:center;
+    overflow:hidden;
+  }
+  .sidebar-tag { font-size:10px; font-family:'DM Mono',monospace; color:var(--ink3); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:0.4rem; }
+  .sidebar-title { font-family:'Lora',serif; font-size:20px; font-weight:600; color:var(--ink); line-height:1.3; margin-bottom:0.65rem; }
+  .sidebar-body { font-size:13px; color:var(--ink2); line-height:1.8; }
+  .sidebar-body .kw { font-family:'DM Mono',monospace; font-size:11px; background:var(--bg2); padding:1px 5px; border-radius:3px; color:var(--accent); }
+  .c-blue { color:var(--accent); font-weight:500; }
+  .c-orange { color:var(--orange); font-weight:500; }
+  .c-green { color:var(--win); font-weight:500; }
+
+  /* EQUATIONS */
+  .eq-section { background:#fff; }
+  .eq-nav {
+    display:flex; align-items:stretch;
+    border-bottom:1px solid var(--rule);
+    border-top:1px solid var(--rule);
+    overflow-x:auto; padding:0 1.5rem;
+  }
+  .eq-nav-label {
+    font-size:10px; font-family:'DM Mono',monospace; color:var(--ink3);
+    text-transform:uppercase; letter-spacing:0.6px;
+    display:flex; align-items:center; margin-right:1rem;
+    white-space:nowrap; padding:0.6rem 0;
+  }
+  .eq-btn {
+    padding:0.6rem 0.9rem; background:transparent; border:none;
+    border-bottom:2px solid transparent; cursor:pointer;
+    font-size:12px; font-family:'DM Sans',sans-serif;
+    color:var(--ink3); white-space:nowrap;
+  }
+  .eq-btn:hover { color:var(--ink2); }
+  .eq-btn.active { color:var(--accent); border-bottom-color:var(--accent); font-weight:500; }
+  .eq-body { padding:1rem 1.5rem; }
+  .eq-panel { display:none; }
+  .eq-panel.active { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; align-items:start; }
+  .eq-panel.wide.active { grid-template-columns:1fr; }
+  .eq-title { font-family:'Lora',serif; font-size:14px; font-weight:600; margin-bottom:0.4rem; }
+  .eq-math {
+    background:var(--bg); border-left:3px solid var(--accent);
+    padding:0.65rem 1rem; border-radius:0 4px 4px 0;
+    overflow-x:auto; font-size:14px; margin-bottom:0.4rem;
+  }
+  .eq-desc { font-size:13px; color:var(--ink2); line-height:1.7; }
+  .eq-desc .term { font-family:'DM Mono',monospace; font-size:11px; background:var(--bg2); padding:1px 4px; border-radius:3px; color:var(--accent); }
+  .var-table { width:100%; border-collapse:collapse; font-size:12px; margin-top:0.5rem; }
+  .var-table td { padding:3px 5px; vertical-align:top; }
+  .var-table td:first-child { font-family:'DM Mono',monospace; color:var(--accent); white-space:nowrap; width:1%; }
+  .var-table td:last-child { color:var(--ink2); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Marginalisation Explorer</h1>
+  <span>FCML § 3.1.2 — Rogers &amp; Girolami</span>
+</header>
+
+<div class="top">
+  <!-- CONTROLS -->
+  <div class="controls">
+
+    <div class="sec-label">Prior — Beta(α, β)</div>
+    <div class="ctrl-row">
+      <label>α</label>
+      <input type="range" min="0.5" max="30" value="1" step="0.5" id="alpha" oninput="update()">
+      <span class="val" id="alphaval">1.0</span>
+    </div>
+    <div class="ctrl-row">
+      <label>β</label>
+      <input type="range" min="0.5" max="30" value="1" step="0.5" id="beta" oninput="update()">
+      <span class="val" id="betaval">1.0</span>
+    </div>
+
+    <hr class="div">
+    <div class="sec-label">Observed data</div>
+    <div class="ctrl-row">
+      <label>N_obs</label>
+      <input type="range" min="1" max="50" value="10" step="1" id="Nobs" oninput="update()">
+      <span class="val" id="Nobsval">10</span>
+    </div>
+    <div class="ctrl-row">
+      <label>y (heads)</label>
+      <input type="range" min="0" max="10" value="9" step="1" id="yobs" oninput="update()">
+      <span class="val" id="yobsval">9</span>
+    </div>
+
+    <hr class="div">
+    <div class="sec-label">Game</div>
+    <div class="ctrl-row">
+      <label>N_game</label>
+      <input type="range" min="1" max="30" value="10" step="1" id="Ngame" oninput="update()">
+      <span class="val" id="Ngameval">10</span>
+    </div>
+    <div class="ctrl-row">
+      <label>Win if Y ≤</label>
+      <input type="range" min="0" max="10" value="6" step="1" id="kthr" oninput="update()">
+      <span class="val" id="kthrval">6</span>
+    </div>
+
+    <hr class="div">
+    <div class="sec-label">Results</div>
+    <div id="postTag" class="post-tag">posterior: Beta(10, 2)</div>
+    <div class="metrics" style="margin-top:6px;">
+      <div class="metric hi">
+        <span class="ml">Posterior mean r̄</span>
+        <span class="mv" id="postmean">—</span>
+      </div>
+      <div class="metric" id="mPwin">
+        <span class="ml">P(win) — Bayesian</span>
+        <span class="mv" id="pwinB">—</span>
+      </div>
+      <div class="metric" id="mPwinMLE">
+        <span class="ml">P(win) — MLE r̂=y/N</span>
+        <span class="mv" id="pwinMLE">—</span>
+      </div>
+      <div class="metric" id="mRet">
+        <span class="ml">Expected return</span>
+        <span class="mv" id="eret">—</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHART -->
+  <div class="chart-area">
+    <div class="chart-col">
+      <div class="chart-top">
+        <div class="legend">
+          <span><span class="dot" style="background:#2a5fa5;"></span>posterior p(r | y_N)</span>
+          <span><span class="dot" style="background:#c96a00;"></span>P(win | r)</span>
+          <span><span class="dot" style="background:#1a7a4a;"></span>product (integrand)</span>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="mainChart" role="img" aria-label="Marginalisation integrand visualization"></canvas>
+      </div>
+      <p class="chart-note" id="chartNote">Shaded area = P(win). All curves normalized to max=1 for shape comparison.</p>
+    </div>
+
+    <div class="chart-sidebar">
+      <div class="sidebar-tag">Ch. 3.1.2 — FCML</div>
+      <div class="sidebar-title">Marginalising out r</div>
+      <div class="sidebar-body">
+        The <span class="c-blue">blue curve</span> is the posterior — which values of r are plausible given observed tosses.<br><br>
+        The <span class="c-orange">orange curve</span> is the win probability for each r — high when r is low, near zero when r is high.<br><br>
+        The <span class="c-green">green shaded area</span> is their product — the integrand. Its total area equals the Bayesian P(win), averaging the win probability across all plausible r values weighted by the posterior.<br><br>
+        Compare <span class="kw">P(win) Bayesian</span> vs <span class="kw">MLE</span> — they diverge when the posterior is wide.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EQUATIONS -->
+<div class="eq-section">
+  <div class="eq-nav">
+    <span class="eq-nav-label">Equations</span>
+    <button class="eq-btn active" onclick="showEq('e1',this)">Marginalisation integral</button>
+    <button class="eq-btn" onclick="showEq('e2',this)">Bayes' rule</button>
+    <button class="eq-btn" onclick="showEq('e3',this)">Beta posterior</button>
+    <button class="eq-btn" onclick="showEq('e4',this)">Expectation connection</button>
+  </div>
+  <div class="eq-body">
+
+    <div id="e1" class="eq-panel active">
+      <div>
+        <div class="eq-title">The marginalisation integral</div>
+        <div class="eq-math">\[P(Y_{\text{new}}\leq k\mid y_N)=\int_0^1 P(Y_{\text{new}}\leq k\mid r)\;p(r\mid y_N)\,dr\]</div>
+        <div class="eq-desc">The Bayesian win probability integrates out r — it is not computed at a single r̂ but averaged over all plausible r values, weighted by the posterior. The <span class="term">green shaded area</span> in the chart is exactly this integral.</div>
+      </div>
+      <div>
+        <div class="eq-desc">Compare to the MLE plug-in estimate which evaluates at a single point:
+          <div class="eq-math" style="margin-top:0.5rem;">\[P(Y_{\text{new}}\leq k\mid \hat{r})\quad\text{where}\quad\hat{r}=\frac{y}{N}\]</div>
+          When the posterior is narrow (lots of data), the two agree. When the posterior is wide (little data), the Bayesian answer is more conservative.
+        </div>
+      </div>
+    </div>
+
+    <div id="e2" class="eq-panel">
+      <div>
+        <div class="eq-title">Bayes' rule for r</div>
+        <div class="eq-math">\[p(r\mid y_N)=\frac{P(y_N\mid r)\;p(r)}{P(y_N)}\]</div>
+        <div class="eq-desc">The posterior is proportional to likelihood × prior. <span class="term">P(y_N|r)</span> is the binomial likelihood. <span class="term">p(r)</span> is our Beta prior. <span class="term">P(y_N)</span> is the normalising marginal likelihood.</div>
+      </div>
+      <div>
+        <table class="var-table">
+          <tr><td>p(r | y_N)</td><td>posterior — updated belief about r after seeing data</td></tr>
+          <tr><td>P(y_N | r)</td><td>likelihood — how probable was the data for this r?</td></tr>
+          <tr><td>p(r)</td><td>prior — belief about r before seeing data</td></tr>
+          <tr><td>P(y_N)</td><td>marginal likelihood — normalising constant</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div id="e3" class="eq-panel">
+      <div>
+        <div class="eq-title">Beta posterior (conjugate)</div>
+        <div class="eq-math">\[p(r\mid y_N)=\text{Beta}(\alpha+y_N,\;\beta+N-y_N)\]</div>
+        <div class="eq-desc">With a Beta(α,β) prior and binomial likelihood, the posterior is another Beta distribution. α and β act as pseudo-counts of prior heads and tails.</div>
+      </div>
+      <div>
+        <div class="eq-math">\[p(r\mid\alpha,\beta)=\frac{\Gamma(\alpha+\beta)}{\Gamma(\alpha)\Gamma(\beta)}\,r^{\alpha-1}(1-r)^{\beta-1}\]</div>
+        <div class="eq-desc">Posterior mean: <span class="term">(\alpha+y_N) / (\alpha+\beta+N)</span>. As N → ∞ this converges to r̂ = y/N regardless of the prior.</div>
+      </div>
+    </div>
+
+    <div id="e4" class="eq-panel">
+      <div>
+        <div class="eq-title">Expectation connection</div>
+        <div class="eq-math">\[P(Y_{\text{new}}\leq k\mid y_N)=\mathbb{E}_{p(r\mid y_N)}\!\left\{P(Y_{\text{new}}\leq k\mid r)\right\}\]</div>
+        <div class="eq-desc">The marginalisation integral is identical to taking the expectation of the win probability with respect to the posterior. Both the marginalisation and expectation framings are the same operation — integrating a function against a probability density.</div>
+      </div>
+      <div>
+        <div class="eq-desc">General expectation for a continuous random variable:
+          <div class="eq-math" style="margin-top:0.5rem;">\[\mathbb{E}_{p(x)}\{f(X)\}=\int f(x)\,p(x)\,dx\]</div>
+          Here <span class="term">f(r) = P(Y_new ≤ k | r)</span> and <span class="term">p(x) = p(r | y_N)</span>. Marginalising r out of the joint distribution and taking an expectation are two names for the same arithmetic.
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ── MATH ── */
+function logGamma(z) {
+  if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - logGamma(1 - z);
+  z -= 1;
+  const a = [0.99999999999980993,676.5203681218851,-1259.1392167224028,
+    771.32342877765313,-176.61502916214059,12.507343278686905,
+    -0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  let x = a[0];
+  for (let i = 1; i < 9; i++) x += a[i] / (z + i);
+  const t = z + 7.5;
+  return 0.5*Math.log(2*Math.PI) + (z+0.5)*Math.log(t) - t + Math.log(x);
+}
+function logBetaFn(a,b){ return logGamma(a)+logGamma(b)-logGamma(a+b); }
+function betaPDF(r,a,b){
+  if(r<=0||r>=1)return 0;
+  return Math.exp((a-1)*Math.log(r)+(b-1)*Math.log(1-r)-logBetaFn(a,b));
+}
+function logFact(n){let s=0;for(let i=2;i<=n;i++)s+=Math.log(i);return s;}
+function logC(N,y){return logFact(N)-logFact(y)-logFact(N-y);}
+function pmf(N,r,y){
+  if(r<=0)return y===0?1:0;
+  if(r>=1)return y===N?1:0;
+  return Math.exp(logC(N,y)+y*Math.log(r)+(N-y)*Math.log(1-r));
+}
+function winProb(r,N,k){
+  let p=0; for(let y=0;y<=Math.min(k,N);y++) p+=pmf(N,r,y); return Math.min(p,1);
+}
+
+const NPTS=600;
+function makeGrid(){ const g=[]; for(let i=1;i<NPTS;i++) g.push(i/NPTS); return g; }
+const grid=makeGrid();
+
+function trapz(ys){ // trapezoidal integration on uniform [0,1] grid (NPTS-1 intervals)
+  const h=1/NPTS; let s=0;
+  for(let i=0;i<ys.length-1;i++) s+=(ys[i]+ys[i+1])/2;
+  return s*h;
+}
+
+function normalise(arr){ const mx=Math.max(...arr); return mx>0?arr.map(v=>v/mx):arr; }
+
+/* ── CHART ── */
+let chart=null;
+function makeChart(){
+  return new Chart(document.getElementById('mainChart'),{
+    type:'line',
+    data:{labels:grid.map(r=>r.toFixed(2)),datasets:[
+      {label:'posterior p(r|y_N)',data:[],borderColor:'#2a5fa5',backgroundColor:'rgba(42,95,165,0.08)',fill:true,pointRadius:0,borderWidth:2,tension:0.3},
+      {label:'P(win|r)',data:[],borderColor:'#c96a00',backgroundColor:'transparent',fill:false,pointRadius:0,borderWidth:2,tension:0.3},
+      {label:'product (integrand)',data:[],borderColor:'#1a7a4a',backgroundColor:'rgba(26,122,74,0.25)',fill:true,pointRadius:0,borderWidth:2,tension:0.3}
+    ]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      animation:{duration:200},
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          mode:'index', intersect:false,
+          callbacks:{
+            title:ctx=>'r = '+parseFloat(ctx[0].label).toFixed(3),
+            label:ctx=>ctx.dataset.label+': '+ctx.parsed.y.toFixed(4)
+          }
+        }
+      },
+      scales:{
+        x:{
+          ticks:{font:{size:10,family:'DM Mono'},maxTicksLimit:11,maxRotation:0},
+          grid:{color:'rgba(0,0,0,0.05)'},
+          title:{display:true,text:'r (probability of heads)',font:{size:11}}
+        },
+        y:{
+          min:0, max:1.05,
+          ticks:{font:{size:10}},
+          title:{display:true,text:'normalized value',font:{size:11}}
+        }
+      }
+    }
+  });
+}
+
+function update(){
+  const alpha=+document.getElementById('alpha').value;
+  const beta_ =+document.getElementById('beta').value;
+  const Nobs  =+document.getElementById('Nobs').value;
+  const yobs  =+document.getElementById('yobs').value;
+  const Ngame =+document.getElementById('Ngame').value;
+  const k     =+document.getElementById('kthr').value;
+
+  // clamp yobs
+  const yEl=document.getElementById('yobs'); yEl.max=Nobs;
+  const y=Math.min(yobs,Nobs); yEl.value=y;
+  const kEl=document.getElementById('kthr'); kEl.max=Ngame;
+  const kc=Math.min(k,Ngame); kEl.value=kc;
+
+  document.getElementById('alphaval').textContent=alpha.toFixed(1);
+  document.getElementById('betaval').textContent=beta_.toFixed(1);
+  document.getElementById('Nobsval').textContent=Nobs;
+  document.getElementById('yobsval').textContent=y;
+  document.getElementById('Ngameval').textContent=Ngame;
+  document.getElementById('kthrval').textContent=kc;
+
+  // posterior params
+  const da=alpha+y, db=beta_+Nobs-y;
+  document.getElementById('postTag').textContent='posterior: Beta('+da.toFixed(1)+', '+db.toFixed(1)+')';
+
+  // posterior mean
+  const pmean=da/(da+db);
+  document.getElementById('postmean').textContent=pmean.toFixed(4);
+
+  // compute curves (raw)
+  const postRaw=grid.map(r=>betaPDF(r,da,db));
+  const winRaw =grid.map(r=>winProb(r,Ngame,kc));
+  const prodRaw=grid.map((r,i)=>betaPDF(r,da,db)*winProb(r,Ngame,kc));
+
+  // Bayesian P(win) = integral of product (using raw posterior which integrates to 1)
+  const pwinBayes=trapz(prodRaw);
+
+  // MLE P(win)
+  const rhat=y/Nobs;
+  const pwinMLE=winProb(rhat,Ngame,kc);
+
+  // update metrics
+  document.getElementById('pwinB').textContent=(pwinBayes*100).toFixed(2)+'%';
+  document.getElementById('pwinMLE').textContent=(pwinMLE*100).toFixed(2)+'%';
+  const net=pwinBayes-0.5; // net return on $1 stake
+  document.getElementById('eret').textContent=(net>=0?'+':'')+'$'+(net*2).toFixed(3); // 2*pw-1
+  document.getElementById('mPwin').className='metric '+(pwinBayes>=0.5?'win':'lose');
+  document.getElementById('mPwinMLE').className='metric '+(pwinMLE>=0.5?'win':'lose');
+  document.getElementById('mRet').className='metric '+(net>=0?'win':'lose');
+
+  // normalise for display
+  const postN=normalise(postRaw);
+  const winN =winRaw; // already 0-1
+  const prodN=normalise(prodRaw);
+
+  chart.data.datasets[0].data=postN;
+  chart.data.datasets[1].data=winN;
+  chart.data.datasets[2].data=prodN;
+  chart.update('none');
+
+  document.getElementById('chartNote').textContent=
+    'Posterior: Beta('+da.toFixed(1)+','+db.toFixed(1)+')  |  r\u0302='+rhat.toFixed(3)+'  |  Shaded area \u2248 P(win)='+pwinBayes.toFixed(4)+' (curves normalized for shape)';
+}
+
+function showEq(id,btn){
+  document.querySelectorAll('.eq-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.eq-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+  if(window.MathJax)MathJax.typesetPromise();
+}
+
+window.addEventListener('load',()=>{
+  chart=makeChart();
+  update();
+});
+</script>
+</body>
+</html>

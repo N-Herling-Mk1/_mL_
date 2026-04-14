@@ -28,7 +28,7 @@ class Etch {
     this.canvas = canvas;
     this.ctx    = canvas.getContext('2d');
     this.isH    = isHorizontal;
-    this.length = Math.random() * 60 + 20;   // shorter for 160px faces
+    this.length = Math.random() * 60 + 20;
     this.width  = Math.random() * 2 + 0.8;
 
     if (isHorizontal) {
@@ -64,7 +64,6 @@ class Etch {
     const ctx = this.ctx;
     const pulse = (Math.sin(this.pulsePhase)+1)/2 * 0.5 + 0.5;
 
-    // Dark base line
     ctx.strokeStyle = 'rgba(20,8,10,0.4)';
     ctx.lineWidth   = this.width + 1.5;
     ctx.lineCap     = 'round';
@@ -73,7 +72,6 @@ class Etch {
     else          { ctx.moveTo(this.x, this.y); ctx.lineTo(this.x, this.y+this.length); }
     ctx.stroke();
 
-    // Lit portion
     const ls = Math.max(0, this.lightPos - this.lightLength);
     const le = Math.min(1, this.lightPos);
     if (le <= ls) return;
@@ -96,7 +94,6 @@ class Etch {
     else          { ctx.moveTo(this.x, this.y+ls*this.length); ctx.lineTo(this.x, this.y+le*this.length); }
     ctx.stroke();
 
-    // Glow pass
     ctx.save();
     ctx.shadowColor = this.color;
     ctx.shadowBlur  = 10 * pulse;
@@ -106,10 +103,10 @@ class Etch {
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
-   FACE ETCH SETUP — inject canvases into each cube face
+   FACE ETCH SETUP
    ════════════════════════════════════════════════════════════════════════════ */
 const FACE_SIZE = 160;
-const ETCH_FACES = ['face-front','face-right','face-back'];   // visible text faces
+const ETCH_FACES = ['face-front','face-right','face-back'];
 const ALL_FACES  = ['face-front','face-right','face-back','face-left','face-top','face-bottom'];
 
 const faceData = [];
@@ -124,7 +121,6 @@ ALL_FACES.forEach(cls => {
   cvs.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;';
   faceEl.insertBefore(cvs, faceEl.firstChild);
 
-  // Fewer etches on side/top/bottom faces, more on text faces
   const isTextFace = ETCH_FACES.includes(cls);
   const count = isTextFace ? Math.floor(Math.random()*10)+12 : Math.floor(Math.random()*6)+5;
   const etches = [];
@@ -136,7 +132,7 @@ ALL_FACES.forEach(cls => {
 });
 
 /* ════════════════════════════════════════════════════════════════════════════
-   EDGE GLOW — pulsing red box-shadow on cube faces (from etch cube mk4)
+   EDGE GLOW
    ════════════════════════════════════════════════════════════════════════════ */
 let glowPhase = 0;
 
@@ -157,11 +153,18 @@ function applyEdgeGlow() {
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
-   PARTICLE CLOUD — drifting dots that converge on hover
+   PARTICLE CLOUD
+   ────────────────────────────────────────────────────────────────────────────
+   Idle    : wide scattered cloud, CLOUD_RADIUS ~320px from scene center
+   Hover   : noisy ring just outside the cube, sitting between the two arcs
+             (arc-a r=112, arc-b r=130 → ring target ≈ 118px ± noise)
+   Click   : ripple-shimmer — each particle flashes with a random delay
+             before the fade-out takes over
    ════════════════════════════════════════════════════════════════════════════ */
-const PARTICLE_COUNT  = 70;
-const CLOUD_RADIUS    = 180;
-const CONVERGE_RADIUS = 100;
+const PARTICLE_COUNT = 70;
+const CLOUD_RADIUS   = 320;   // idle scatter radius (was 180)
+const RING_RADIUS    = 118;   // hover ring — between the two arc circles
+const RING_NOISE     = 20;    // ± radial jitter on ring
 
 const partCvs = document.createElement('canvas');
 partCvs.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;';
@@ -169,71 +172,109 @@ sceneEl.style.position = 'relative';
 sceneEl.insertBefore(partCvs, sceneEl.firstChild);
 const pc = partCvs.getContext('2d');
 
-let PW, PH;
+let PW, PH, PCX, PCY;
+
+const btnWrapEl = document.getElementById('btn-wrap');
+
 function resizeParticles() {
   PW = partCvs.width  = sceneEl.offsetWidth;
   PH = partCvs.height = sceneEl.offsetHeight;
+
+  // Compute the cube/btn-wrap center relative to the scene canvas,
+  // so the particle ring is anchored to the actual cube position
+  // rather than the viewport midpoint (which the title offsets).
+  const sceneRect  = sceneEl.getBoundingClientRect();
+  const btnRect    = btnWrapEl.getBoundingClientRect();
+  PCX = btnRect.left + btnRect.width  / 2 - sceneRect.left;
+  PCY = btnRect.top  + btnRect.height / 2 - sceneRect.top;
 }
 resizeParticles();
 window.addEventListener('resize', resizeParticles);
 
 class Particle {
-  constructor() {
+  constructor(idx) {
+    // ── Idle position: sparse spherical cloud projected to 2D ──
     const theta = Math.random() * Math.PI * 2;
     const phi   = Math.acos(2 * Math.random() - 1);
-    const r     = CLOUD_RADIUS * (0.4 + Math.random() * 0.6);
+    const r     = CLOUD_RADIUS * (0.35 + Math.random() * 0.65);
 
     this.idleX = Math.sin(phi) * Math.cos(theta) * r;
     this.idleY = Math.sin(phi) * Math.sin(theta) * r;
 
-    // Converge target: circle around cube center
-    const convAngle = Math.random() * Math.PI * 2;
-    const convR     = CONVERGE_RADIUS * (0.6 + Math.random() * 0.4);
-    this.convX = Math.cos(convAngle) * convR;
-    this.convY = Math.sin(convAngle) * convR;
+    // ── Hover ring position: evenly distributed angle + jitter ──
+    // Each particle owns a fixed arc on the ring so the ring looks "full"
+    // without clustering.
+    const ringAngle = (idx / PARTICLE_COUNT) * Math.PI * 2
+                    + (Math.random() - 0.5) * 0.55;   // ±0.27 rad angular noise
+    const ringR     = RING_RADIUS + (Math.random() - 0.5) * 2 * RING_NOISE;
+    this.ringX = Math.cos(ringAngle) * ringR;
+    this.ringY = Math.sin(ringAngle) * ringR;
 
     this.x = this.idleX;
     this.y = this.idleY;
 
-    this.driftSpeed = 0.3 + Math.random() * 0.5;
-    this.driftPhase = Math.random() * Math.PI * 2;
-    this.size  = 0.8 + Math.random() * 1.8;
-    this.alpha = 0.12 + Math.random() * 0.3;
+    this.driftSpeed  = 0.3 + Math.random() * 0.5;
+    this.driftPhase  = Math.random() * Math.PI * 2;
+    this.size        = 0.8 + Math.random() * 1.8;
+    this.baseAlpha   = 0.12 + Math.random() * 0.3;
+    this.alpha       = this.baseAlpha;
+
+    // Shimmer: random delay so the flash ripples outward stochastically
+    this.shimmerDelay = Math.random() * 250;   // ms, 0–250
   }
 
   update(now, hov) {
     const drift = Math.sin(now * 0.001 * this.driftSpeed + this.driftPhase) * 10;
-    const tx = hov ? this.convX : this.idleX + drift;
-    const ty = hov ? this.convY : this.idleY + drift * 0.7;
+    const tx = hov ? this.ringX : this.idleX + drift;
+    const ty = hov ? this.ringY : this.idleY + drift * 0.7;
 
-    const lerp = hov ? 0.06 : 0.025;
+    const lerp = hov ? 0.07 : 0.02;
     this.x += (tx - this.x) * lerp;
     this.y += (ty - this.y) * lerp;
   }
 }
 
-const particles = Array.from({ length: PARTICLE_COUNT }, () => new Particle());
+const particles = Array.from({ length: PARTICLE_COUNT }, (_, i) => new Particle(i));
 
-let hovered = false;
+let hovered       = false;
+let shimmerActive = false;
+let shimmerStart  = 0;
 
 function drawParticles(now) {
   pc.clearRect(0, 0, PW, PH);
-  const cx = PW / 2, cy = PH / 2;
+  const cx = PCX, cy = PCY;
+
+  // ── Compute shimmer envelope per-frame ──
+  // shimmerEnvelope(p): 0 when inactive, peaks at ~1 then decays
+  let shimmerGlobal = 0;
+  if (shimmerActive) {
+    const elapsed = now - shimmerStart;
+    if (elapsed > 700) {
+      shimmerActive = false;
+    } else {
+      // Global envelope peaks around 350ms then fades
+      const t = elapsed / 700;
+      shimmerGlobal = Math.sin(t * Math.PI);
+    }
+  }
 
   // Update particles
   particles.forEach(p => p.update(now, hovered));
 
-  // Connecting lines
+  // ── Connecting lines ──
   pc.lineWidth = 0.4;
   for (let i = 0; i < particles.length; i++) {
     for (let j = i + 1; j < particles.length; j++) {
       const a = particles[i], b = particles[j];
       const dx = a.x - b.x, dy = a.y - b.y;
       const dist = Math.sqrt(dx*dx + dy*dy);
-      const maxD = hovered ? 45 : 75;
+      // On hover the ring is denser so tighten connection distance
+      const maxD = hovered ? 55 : 80;
       if (dist < maxD) {
-        const la = (1 - dist / maxD) * 0.1;
-        pc.strokeStyle = `rgba(255,20,20,${la})`;
+        const la = (1 - dist / maxD) * (hovered ? 0.15 : 0.08);
+        // Shimmer tints lines brighter orange-white
+        const boost = shimmerActive ? shimmerGlobal * 0.3 : 0;
+        pc.strokeStyle = `rgba(255,${Math.round(20 + boost*220)},${Math.round(20 + boost*180)},${(la + boost*0.15).toFixed(3)})`;
         pc.beginPath();
         pc.moveTo(cx + a.x, cy + a.y);
         pc.lineTo(cx + b.x, cy + b.y);
@@ -242,13 +283,27 @@ function drawParticles(now) {
     }
   }
 
-  // Dots
+  // ── Dots ──
   for (const p of particles) {
-    pc.shadowBlur  = 5 + p.size * 2;
-    pc.shadowColor = `rgba(255,20,10,${p.alpha * 0.6})`;
-    pc.fillStyle   = `rgba(255,40,30,${p.alpha})`;
+    let effectiveAlpha = p.baseAlpha;
+    let effectiveSize  = p.size;
+
+    if (shimmerActive) {
+      // Each particle's shimmer is delayed so the flash ripples
+      const elapsed = now - shimmerStart - p.shimmerDelay;
+      if (elapsed > 0) {
+        const t = Math.min(elapsed / 500, 1);
+        const boost = Math.sin(t * Math.PI) * 2.8;
+        effectiveAlpha = Math.min(1, p.baseAlpha + boost * 0.55);
+        effectiveSize  = p.size * (1 + boost * 0.35);
+      }
+    }
+
+    pc.shadowBlur  = (5 + effectiveSize * 2) * (shimmerActive ? 1 + shimmerGlobal * 1.5 : 1);
+    pc.shadowColor = `rgba(255,20,10,${effectiveAlpha * 0.6})`;
+    pc.fillStyle   = `rgba(255,40,30,${effectiveAlpha})`;
     pc.beginPath();
-    pc.arc(cx + p.x, cy + p.y, p.size, 0, Math.PI * 2);
+    pc.arc(cx + p.x, cy + p.y, effectiveSize, 0, Math.PI * 2);
     pc.fill();
   }
   pc.shadowBlur = 0;
@@ -307,6 +362,11 @@ let navigating = false;
 cubeScene.addEventListener('click', () => {
   if (navigating) return;
   navigating = true;
+
+  // Fire shimmer immediately, then let the arc align + fade play out
+  shimmerActive = true;
+  shimmerStart  = performance.now();
+
   alignArcs(() => {
     fadeEl.classList.add('go');
     setTimeout(() => { window.location.href = 'main.html'; }, 520);
@@ -317,17 +377,13 @@ cubeScene.addEventListener('click', () => {
    MAIN LOOP
    ════════════════════════════════════════════════════════════════════════════ */
 function animate(now) {
-  // Update & draw etches
   faceData.forEach(f => {
     f.ctx.clearRect(0, 0, FACE_SIZE, FACE_SIZE);
-    f.ctx.fillStyle = 'rgba(0,0,0,0)';  // transparent — let face background show
+    f.ctx.fillStyle = 'rgba(0,0,0,0)';
     f.etches.forEach(e => { e.update(); e.draw(); });
   });
 
-  // Edge glow
   applyEdgeGlow();
-
-  // Particles
   drawParticles(now);
 
   requestAnimationFrame(animate);

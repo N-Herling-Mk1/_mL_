@@ -3,6 +3,7 @@
 ## Structure
 ```
 fcml_site/
+├── index.html           ← root redirect only (see note below)
 ├── splash.html          ← entry point
 ├── main.html            ← app shell
 ├── css/
@@ -18,6 +19,18 @@ fcml_site/
 │   └── helix_glitch.html
 └── content/             ← iframe sub-pages (ch1/, ch2/, ...)
 ```
+
+### Note on index.html
+`index.html` is a convenience shim — it contains only a meta-refresh redirect to
+`splash.html`. It is not referenced by any other file in the project. Its sole
+purpose is to handle root URL access:
+
+- **Locally** (`python -m http.server`) — `localhost:8000/` hits `index.html` and
+  immediately bounces to `splash.html`
+- **GitHub Pages** — `username.github.io/repo/` does the same
+
+If you always navigate directly to `splash.html`, `index.html` is never touched.
+It can be removed without breaking anything.
 
 ## Run locally
 ```bash
