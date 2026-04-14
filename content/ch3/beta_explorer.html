@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Beta Distribution Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" id="MathJax-script" async></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --ink:#1a1a1a; --ink2:#444; --ink3:#888;
+    --rule:#e0ddd8; --bg:#faf9f7; --bg2:#f2f0ec;
+    --accent:#2a5fa5; --accent2:#c0392b; --win:#1a7a4a;
+    --purple:#7F77DD; --orange:#BA7517;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--ink); font-size:14px; line-height:1.6; }
+
+  header {
+    border-bottom:1px solid var(--rule);
+    padding:0.8rem 1.5rem;
+    display:flex; align-items:baseline; gap:1rem;
+  }
+  header h1 { font-family:'Lora',serif; font-size:17px; font-weight:600; }
+  header span { font-size:11px; color:var(--ink3); font-family:'DM Mono',monospace; }
+
+  .top {
+    display:grid;
+    grid-template-columns:300px 1fr;
+    height:440px;
+    border-bottom:1px solid var(--rule);
+  }
+
+  .controls {
+    padding:1rem 1.1rem;
+    border-right:1px solid var(--rule);
+    overflow-y:auto;
+    display:flex; flex-direction:column; gap:0;
+  }
+
+  .mode-tabs {
+    display:flex; border:1px solid var(--rule);
+    border-radius:6px; overflow:hidden; margin-bottom:1rem;
+  }
+  .tab {
+    flex:1; padding:5px 8px; background:transparent; border:none;
+    cursor:pointer; font-size:11px; font-family:'DM Sans',sans-serif;
+    color:var(--ink3);
+  }
+  .tab:not(:last-child) { border-right:1px solid var(--rule); }
+  .tab.active { background:var(--ink); color:#fff; font-weight:500; }
+
+  .panel { display:none; }
+  .panel.active { display:block; }
+
+  .sec-label {
+    font-size:10px; font-family:'DM Mono',monospace;
+    color:var(--ink3); text-transform:uppercase;
+    letter-spacing:0.6px; margin-bottom:0.5rem; margin-top:0.7rem;
+  }
+  .ctrl-row { display:flex; align-items:center; gap:8px; margin-bottom:0.6rem; }
+  .ctrl-row label { font-size:11px; color:var(--ink3); font-family:'DM Mono',monospace; min-width:22px; }
+  .ctrl-row input[type=range] { flex:1; accent-color:var(--accent); }
+  .ctrl-row .val { font-size:12px; font-weight:500; font-family:'DM Mono',monospace; min-width:34px; text-align:right; color:var(--accent); }
+
+  hr.div { border:none; border-top:1px solid var(--rule); margin:0.8rem 0; }
+
+  .metrics { display:flex; flex-direction:column; gap:6px; }
+  .metric {
+    background:var(--bg2); border:1px solid var(--rule);
+    border-radius:6px; padding:0.4rem 0.7rem;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .metric .ml { font-size:10px; color:var(--ink3); font-family:'DM Mono',monospace; }
+  .metric .mv { font-size:17px; font-weight:500; font-family:'Lora',serif; color:var(--ink); }
+  .metric.hi .mv { color:var(--purple); }
+  .metric.lo .mv { color:var(--accent2); }
+
+  /* SPINNER WIDGET */
+  .spin-row {
+    display:flex; align-items:center; gap:6px; margin-bottom:0.6rem;
+  }
+  .spin-label {
+    font-family:'DM Mono',monospace; font-size:12px; color:var(--ink3);
+    min-width:16px; text-align:right;
+  }
+  .spin-btn {
+    width:28px; height:28px; border:1px solid var(--rule);
+    border-radius:5px; background:var(--bg2); cursor:pointer;
+    font-size:16px; font-weight:400; color:var(--ink2); line-height:1;
+    display:flex; align-items:center; justify-content:center;
+    transition:background 0.12s, border-color 0.12s;
+    flex-shrink:0;
+  }
+  .spin-btn:hover { background:var(--rule); border-color:var(--purple); color:var(--purple); }
+  .spin-btn:active { background:var(--purple); color:#fff; border-color:var(--purple); }
+  .spin-input {
+    flex:1; padding:4px 8px; border:1px solid var(--rule);
+    border-radius:5px; background:#fff; font-family:'DM Mono',monospace;
+    font-size:15px; font-weight:500; color:var(--purple);
+    text-align:center; min-width:0;
+    -moz-appearance:textfield;
+  }
+  .spin-input::-webkit-outer-spin-button,
+  .spin-input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
+  .spin-input:focus { outline:none; border-color:var(--purple); box-shadow:0 0 0 2px rgba(127,119,221,0.15); }
+
+  /* toss grid */
+  .toss-grid {
+    display:grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap:3px;
+    padding:4px 0 6px;
+    min-height:32px;
+  }
+  .toss-cell {
+    aspect-ratio:1;
+    border-radius:3px;
+    cursor:pointer;
+    position:relative;
+    transition: transform 0.1s, box-shadow 0.1s;
+    border:1px solid transparent;
+  }
+  .toss-cell.H {
+    background:#1a7a4a;
+    border-color:#14613c;
+  }
+  .toss-cell.T {
+    background:#c0392b;
+    border-color:#a93226;
+  }
+  .toss-cell.H.dim { background:#b3dcc4; border-color:#8ec9ab; }
+  .toss-cell.T.dim { background:#f5c0b8; border-color:#e8a89e; }
+  .toss-cell:hover {
+    transform:scale(1.25);
+    box-shadow:0 2px 8px rgba(0,0,0,0.25);
+    z-index:10;
+    border-color:#fff5;
+  }
+  /* tooltip */
+  .toss-cell::after {
+    content: attr(data-tip);
+    position:absolute;
+    bottom:calc(100% + 5px);
+    left:50%;
+    transform:translateX(-50%);
+    background:#1a1a1a;
+    color:#fff;
+    font-size:10px;
+    font-family:'DM Mono',monospace;
+    padding:3px 7px;
+    border-radius:4px;
+    white-space:nowrap;
+    pointer-events:none;
+    opacity:0;
+    transition:opacity 0.15s;
+    z-index:100;
+  }
+  .toss-cell:hover::after { opacity:1; }
+  /* undo button per cell on hover — via JS */
+  .toss-grid-wrap {
+    position:relative;
+  }
+  .toss-grid-meta {
+    display:flex; justify-content:space-between; align-items:center;
+    margin-bottom:2px;
+  }
+  .toss-count {
+    font-size:10px; font-family:'DM Mono',monospace; color:var(--ink3);
+  }
+  .toss-count .H-count { color:var(--win); font-weight:500; }
+  .toss-count .T-count { color:var(--accent2); font-weight:500; }
+  .toss-undo {
+    font-size:10px; font-family:'DM Mono',monospace;
+    color:var(--ink3); background:none; border:none;
+    cursor:pointer; padding:0;
+  }
+  .toss-undo:hover { color:var(--accent2); }
+
+  .toss-btns { display:flex; gap:6px; margin-bottom:0.5rem; }
+  .toss-btn {
+    flex:1; padding:6px 0; border:1px solid var(--rule);
+    border-radius:6px; cursor:pointer; font-size:12px;
+    font-family:'DM Mono',monospace; font-weight:500;
+    background:var(--bg2); color:var(--ink2);
+    transition: background 0.15s;
+  }
+  .toss-btn:hover { background:var(--rule); }
+  .toss-btn.head { border-color:#b3dcc4; color:var(--win); }
+  .toss-btn.head:hover { background:#e8f4ee; }
+  .toss-btn.tail { border-color:#f5c0b8; color:var(--accent2); }
+  .toss-btn.tail:hover { background:#fbe9e7; }
+  .toss-btn.reset { border-color:var(--rule); color:var(--ink3); font-size:10px; }
+
+  /* CHART AREA */
+  .chart-area { display:flex; flex-direction:row; overflow:hidden; }
+  .chart-col {
+    display:flex; flex-direction:column;
+    padding:1rem 1.25rem;
+    flex:1;
+    min-width:300px;
+  }
+  .chart-top { display:flex; justify-content:space-between; margin-bottom:0.5rem; align-items:center; }
+  .legend { display:flex; gap:14px; font-size:12px; color:var(--ink2); }
+  .legend span { display:flex; align-items:center; gap:5px; }
+  .dot { width:10px; height:10px; border-radius:2px; flex-shrink:0; }
+  .chart-wrap { position:relative; flex:1; }
+  .chart-note {
+    font-size:11px; color:var(--ink2);
+    font-family:'DM Mono',monospace;
+    margin-top:0.4rem;
+    background:var(--bg2);
+    border:1px solid var(--rule);
+    border-radius:4px;
+    padding:4px 10px;
+    line-height:1.5;
+  }
+
+  /* SIDEBAR */
+  .chart-sidebar {
+    width:280px;
+    background:#fff;
+    border-left:1px solid var(--rule);
+    padding:1.5rem 1.75rem;
+    display:flex; flex-direction:column; justify-content:center;
+    overflow:hidden;
+  }
+  .sidebar-tag {
+    font-size:10px; font-family:'DM Mono',monospace;
+    color:var(--ink3); text-transform:uppercase;
+    letter-spacing:0.8px; margin-bottom:0.4rem;
+  }
+  .sidebar-title {
+    font-family:'Lora',serif; font-size:20px; font-weight:600;
+    color:var(--ink); line-height:1.3; margin-bottom:0.75rem;
+  }
+  .sidebar-body { font-size:13px; color:var(--ink2); line-height:1.8; }
+
+  /* EQUATIONS SECTION */
+  .eq-section { background:#fff; }
+  .eq-nav {
+    display:flex; align-items:stretch;
+    border-bottom:1px solid var(--rule);
+    overflow-x:auto; padding:0 1.5rem;
+  }
+  .eq-nav-label {
+    font-size:10px; font-family:'DM Mono',monospace; color:var(--ink3);
+    text-transform:uppercase; letter-spacing:0.6px;
+    display:flex; align-items:center; margin-right:1rem;
+    white-space:nowrap; padding:0.6rem 0;
+  }
+  .eq-btn {
+    padding:0.6rem 0.9rem; background:transparent; border:none;
+    border-bottom:2px solid transparent; cursor:pointer;
+    font-size:12px; font-family:'DM Sans',sans-serif;
+    color:var(--ink3); white-space:nowrap;
+  }
+  .eq-btn:hover { color:var(--ink2); }
+  .eq-btn.active { color:var(--accent); border-bottom-color:var(--accent); font-weight:500; }
+
+  .eq-body { padding:1rem 1.5rem; }
+  .eq-panel { display:none; }
+  .eq-panel.active { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; align-items:start; }
+  .eq-panel.wide.active { grid-template-columns:1fr; }
+
+  .eq-title { font-family:'Lora',serif; font-size:14px; font-weight:600; margin-bottom:0.4rem; }
+  .eq-math {
+    background:var(--bg); border-left:3px solid var(--accent);
+    padding:0.65rem 1rem; border-radius:0 4px 4px 0;
+    overflow-x:auto; font-size:14px; margin-bottom:0.4rem;
+  }
+  .eq-math.purple { border-left-color:var(--purple); }
+  .eq-math.green  { border-left-color:var(--win); }
+  .eq-math.orange { border-left-color:var(--orange); }
+  .eq-desc { font-size:13px; color:var(--ink2); line-height:1.7; }
+  .eq-desc .term { font-family:'DM Mono',monospace; font-size:11px; background:var(--bg2); padding:1px 4px; border-radius:3px; color:var(--accent); }
+  .var-table { width:100%; border-collapse:collapse; font-size:12px; margin-top:0.5rem; }
+  .var-table td { padding:3px 5px; vertical-align:top; }
+  .var-table td:first-child { font-family:'DM Mono',monospace; color:var(--accent); white-space:nowrap; width:1%; }
+  .var-table td:last-child { color:var(--ink2); }
+
+  /* PLAYBACK BAR */
+  .playback-bar {
+    background:var(--bg2); border-bottom:1px solid var(--rule);
+    padding:0.5rem 1.5rem;
+    display:flex; gap:1.2rem; align-items:center; flex-wrap:wrap;
+  }
+  .pb-label { font-size:10px; font-family:'DM Mono',monospace; color:var(--ink3); text-transform:uppercase; letter-spacing:0.5px; white-space:nowrap; }
+  .pb-btns { display:flex; gap:5px; }
+  .pb-btn {
+    padding:4px 14px; border:1px solid #00c8ff55; border-radius:3px;
+    background:#0a0e1a; cursor:pointer; font-size:11px;
+    font-family:'DM Mono',monospace; color:#00c8ff;
+    letter-spacing:0.08em; text-transform:uppercase;
+    box-shadow: 0 0 6px #00c8ff33, inset 0 0 8px #00c8ff0a;
+    transition: all 0.15s ease;
+    position:relative; overflow:hidden;
+  }
+  .pb-btn::after {
+    content:''; position:absolute; inset:0;
+    background: linear-gradient(180deg, #00c8ff08 0%, transparent 100%);
+    pointer-events:none;
+  }
+  .pb-btn:hover {
+    background:#0d1625;
+    border-color:#00c8ffaa;
+    box-shadow: 0 0 12px #00c8ff66, inset 0 0 12px #00c8ff18;
+    color:#7fffff;
+  }
+  .pb-btn.active {
+    background:#001a2a;
+    border-color:#00c8ff;
+    box-shadow: 0 0 16px #00c8ffaa, inset 0 0 16px #00c8ff22;
+    color:#ffffff;
+    text-shadow: 0 0 8px #00c8ff;
+  }
+  .pb-scrubber { flex:1; min-width:120px; max-width:300px; accent-color:var(--purple); }
+  .pb-pos { font-size:12px; font-family:'DM Mono',monospace; color:var(--purple); font-weight:500; min-width:80px; }
+  .pb-toss-display {
+    font-size:11px; font-family:'DM Mono',monospace;
+    padding:3px 10px; border-radius:4px; border:1px solid var(--rule);
+    background:#fff; color:var(--ink2); min-width:120px;
+  }
+
+  /* TIME SERIES SECTION */
+  .ts-section {
+    display:grid; grid-template-columns:1fr 1fr;
+    border-bottom:1px solid var(--rule);
+    height:200px;
+  }
+  .ts-col {
+    display:flex; flex-direction:column;
+    padding:0.75rem 1.25rem;
+  }
+  .ts-col:first-child { border-right:1px solid var(--rule); }
+  .ts-title {
+    font-size:10px; font-family:'DM Mono',monospace;
+    color:var(--ink3); text-transform:uppercase;
+    letter-spacing:0.6px; margin-bottom:0.3rem;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .ts-val { color:var(--purple); font-weight:500; font-size:12px; }
+  .ts-wrap { position:relative; flex:1; }
+
+  /* live calc box */
+  .calc-box {
+    background:var(--bg2); border:1px solid var(--rule);
+    border-radius:6px; padding:0.75rem 1rem;
+    font-family:'DM Mono',monospace; font-size:12px;
+    line-height:1.9; color:var(--ink2);
+  }
+  .calc-box .step { color:var(--ink3); font-size:10px; text-transform:uppercase; letter-spacing:0.5px; }
+  .calc-box .result { color:var(--purple); font-weight:500; font-size:13px; }
+
+  /* evolution table */
+  .evo-table { width:100%; border-collapse:collapse; font-size:12px; }
+  .evo-table th { font-family:'DM Mono',monospace; font-size:10px; color:var(--ink3); text-transform:uppercase; letter-spacing:0.5px; padding:4px 8px; border-bottom:1px solid var(--rule); text-align:left; }
+  .evo-table td { padding:4px 8px; border-bottom:1px solid var(--bg2); font-family:'DM Mono',monospace; font-size:11px; }
+  .evo-table tr.current td { background:#f0eef9; color:var(--purple); font-weight:500; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Beta Distribution Explorer — Bayesian Coin Game</h1>
+  <span>FCML § 3.1–3.3 — Rogers &amp; Girolami</span>
+</header>
+
+<!-- TOP: controls | chart -->
+<div class="top">
+  <div class="controls">
+
+    <div class="sec-label">Prior scenario</div>
+    <div class="mode-tabs">
+      <button class="tab active" onclick="setScenario(1,this)">1 — None</button>
+      <button class="tab" onclick="setScenario(2,this)">2 — Fair</button>
+      <button class="tab" onclick="setScenario(3,this)">3 — Biased</button>
+    </div>
+
+    <div class="sec-label">Prior parameters</div>
+    <div class="spin-row">
+      <span class="spin-label">α</span>
+      <button class="spin-btn" onclick="spinParam('alpha',-1)">−</button>
+      <input class="spin-input" id="sAlpha" type="number" min="0" step="1" value="1" oninput="onSpinInput('alpha')">
+      <button class="spin-btn" onclick="spinParam('alpha',1)">+</button>
+    </div>
+    <div class="spin-row">
+      <span class="spin-label">β</span>
+      <button class="spin-btn" onclick="spinParam('beta',-1)">−</button>
+      <input class="spin-input" id="sBeta" type="number" min="0" step="1" value="1" oninput="onSpinInput('beta')">
+      <button class="spin-btn" onclick="spinParam('beta',1)">+</button>
+    </div>
+
+    <hr class="div">
+
+    <div class="sec-label">Add coin tosses</div>
+    <div class="toss-btns">
+      <button class="toss-btn head" onclick="addToss('H')">+ Head</button>
+      <button class="toss-btn tail" onclick="addToss('T')">+ Tail</button>
+      <button class="toss-btn reset" onclick="resetTosses()">Reset</button>
+    </div>
+    <div class="toss-grid-wrap">
+      <div class="toss-grid-meta">
+        <span class="toss-count" id="tossCount">no tosses</span>
+        <button class="toss-undo" onclick="undoToss()" title="Undo last toss">↩ undo</button>
+      </div>
+      <div class="toss-grid" id="tossStrip"></div>
+    </div>
+
+    <hr class="div">
+
+    <div class="sec-label">Posterior stats</div>
+    <div class="metrics">
+      <div class="metric hi">
+        <span class="ml">δ = α + heads</span>
+        <span class="mv" id="mDelta">1.0</span>
+      </div>
+      <div class="metric hi">
+        <span class="ml">γ = β + tails</span>
+        <span class="mv" id="mGamma">1.0</span>
+      </div>
+      <div class="metric">
+        <span class="ml">E{R} = δ/(δ+γ)</span>
+        <span class="mv" id="mER">0.500</span>
+      </div>
+      <div class="metric">
+        <span class="ml">var{R}</span>
+        <span class="mv" id="mVarR">0.0833</span>
+      </div>
+    </div>
+
+  </div><!-- end controls -->
+
+  <!-- CHART -->
+  <div class="chart-area">
+    <div class="chart-col">
+      <div class="chart-top">
+        <div class="legend">
+          <span><div class="dot" style="background:var(--accent);"></div>Prior</span>
+          <span><div class="dot" style="background:var(--purple);"></div>Posterior</span>
+          <span><div class="dot" style="background:var(--accent2); width:2px; height:14px; border-radius:1px;"></div>E{R}</span>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="betaChart"></canvas></div>
+      <div class="chart-note" id="chartNote">Prior: Beta(1, 1) — uniform. No data observed.</div>
+    </div>
+
+    <div class="chart-sidebar">
+      <div class="sidebar-tag">Bayesian update</div>
+      <div class="sidebar-title">Posterior = Prior × Likelihood</div>
+      <div class="sidebar-body">
+        The Beta distribution is the <strong>conjugate prior</strong> to the Binomial likelihood.
+        Each head adds 1 to α, each tail adds 1 to β — no integration required.<br><br>
+        <strong>Update rule:</strong><br>
+        δ = α + y<sub>N</sub><br>
+        γ = β + (N − y<sub>N</sub>)<br><br>
+        As N → ∞, the posterior converges to the MLE: r̂ = y<sub>N</sub>/N regardless of prior.
+      </div>
+    </div>
+  </div>
+</div><!-- end top -->
+
+<!-- PLAYBACK BAR -->
+<div class="playback-bar">
+  <span class="pb-label">playback</span>
+  <div class="pb-btns">
+    <button class="pb-btn" onclick="pbStep(-1)" title="Previous toss">◀ Prev</button>
+    <button class="pb-btn" id="pbPlayBtn" onclick="pbTogglePlay()">▶ Play</button>
+    <button class="pb-btn" onclick="pbStep(1)" title="Next toss">Next ▶</button>
+  </div>
+  <input type="range" class="pb-scrubber" id="pbScrubber" min="0" value="0" step="1" oninput="pbScrub(this.value)">
+  <span class="pb-pos" id="pbPos">Prior (0)</span>
+  <span class="pb-toss-display" id="pbTossDisplay">No tosses — add H/T above</span>
+</div>
+
+<!-- TIME SERIES -->
+<div class="ts-section">
+  <div class="ts-col">
+    <div class="ts-title">
+      <span>E{R} over tosses — expected value</span>
+      <span class="ts-val" id="tsERval">—</span>
+    </div>
+    <div class="ts-wrap"><canvas id="tsERchart"></canvas></div>
+  </div>
+  <div class="ts-col">
+    <div class="ts-title">
+      <span>var{R} over tosses — uncertainty</span>
+      <span class="ts-val" id="tsVARval">—</span>
+    </div>
+    <div class="ts-wrap"><canvas id="tsVARchart"></canvas></div>
+  </div>
+</div>
+
+<!-- EQUATIONS SECTION -->
+<div class="eq-section">
+  <div class="eq-nav">
+    <span class="eq-nav-label">equations</span>
+    <button class="eq-btn active" onclick="showEq('eqBeta',this)">Beta PDF</button>
+    <button class="eq-btn" onclick="showEq('eqPost',this)">Posterior derivation</button>
+    <button class="eq-btn" onclick="showEq('eqStats',this)">E{R} &amp; var{R} — live calc</button>
+    <button class="eq-btn" onclick="showEq('eqEvo',this)">Evolution table</button>
+  </div>
+
+  <div class="eq-body">
+
+    <!-- BETA PDF -->
+    <div class="eq-panel active" id="eqBeta">
+      <div>
+        <div class="eq-title">Beta density function</div>
+        <div class="eq-math">
+          \[p(r \mid \alpha, \beta) = \frac{\Gamma(\alpha+\beta)}{\Gamma(\alpha)\,\Gamma(\beta)}\, r^{\alpha-1}(1-r)^{\beta-1}\]
+        </div>
+        <div class="eq-desc">
+          <table class="var-table">
+            <tr><td>r</td><td>the parameter of interest — probability of heads, r ∈ [0,1]</td></tr>
+            <tr><td>α, β</td><td>shape parameters (both > 0) — control location and spread</td></tr>
+            <tr><td>Γ(n)</td><td>Gamma function: Γ(n) = (n−1)! for positive integers</td></tr>
+            <tr><td>Γ(α+β)/Γ(α)Γ(β)</td><td>normalizing constant — ensures PDF integrates to 1</td></tr>
+            <tr><td>r^(α−1)(1−r)^(β−1)</td><td>kernel — the only part depending on r</td></tr>
+          </table>
+        </div>
+      </div>
+      <div>
+        <div class="eq-title">Current prior: live substitution</div>
+        <div class="eq-math purple" id="liveBetaPDF">\[p(r) = 1\]</div>
+        <div class="eq-desc" style="margin-top:0.5rem;">
+          The Gamma function identity used:<br>
+          <span class="term">Γ(n+1) = n·Γ(n)</span> &nbsp;so&nbsp; <span class="term">Γ(n) = (n−1)!</span><br><br>
+          <div class="calc-box" id="gammaCalcBox">
+            Loading...
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- POSTERIOR DERIVATION -->
+    <div class="eq-panel" id="eqPost">
+      <div>
+        <div class="eq-title">Bayes' rule — drop marginal likelihood</div>
+        <div class="eq-math">\[p(r \mid y_N) \propto P(y_N \mid r)\,p(r)\]</div>
+        <div class="eq-title" style="margin-top:1rem;">Substitute Binomial × Beta</div>
+        <div class="eq-math">
+          \[p(r\mid y_N) \propto \binom{N}{y_N}r^{y_N}(1-r)^{N-y_N} \cdot \frac{\Gamma(\alpha+\beta)}{\Gamma(\alpha)\Gamma(\beta)}r^{\alpha-1}(1-r)^{\beta-1}\]
+        </div>
+        <div class="eq-title" style="margin-top:1rem;">Drop constants (no r), collect powers</div>
+        <div class="eq-math purple">
+          \[= r^{(\alpha+y_N)-1}(1-r)^{(\beta+N-y_N)-1} = r^{\delta-1}(1-r)^{\gamma-1}\]
+        </div>
+        <div class="eq-desc">This is the kernel of <span class="term">Beta(δ, γ)</span> — conjugacy gives the normalizing constant for free.</div>
+      </div>
+      <div>
+        <div class="eq-title">Posterior with current data</div>
+        <div class="eq-math green" id="livePost">\[p(r \mid y_N) = \text{Beta}(1,\,1)\]</div>
+        <div class="eq-desc" style="margin-top:0.5rem;">
+          <div class="calc-box" id="postCalcBox">Loading...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- E{R} AND VAR{R} LIVE -->
+    <div class="eq-panel" id="eqStats">
+      <div>
+        <div class="eq-title">Expected value</div>
+        <div class="eq-math">\[E_{p(r)}\{R\} = \frac{\alpha}{\alpha+\beta}\]</div>
+        <div class="eq-desc">Derived in HW8 Exercise 3.5 using the Beta integral identity and Γ(n+1)=nΓ(n).</div>
+        <div style="margin-top:1rem;">
+          <div class="eq-title">Posterior E{R} — live</div>
+          <div class="eq-math purple" id="liveER">\[E\{R\} = 0.500\]</div>
+          <div class="calc-box" id="erCalcBox">Loading...</div>
+        </div>
+      </div>
+      <div>
+        <div class="eq-title">Variance</div>
+        <div class="eq-math">\[\text{var}\{R\} = \frac{\alpha\beta}{(\alpha+\beta)^2(\alpha+\beta+1)}\]</div>
+        <div class="eq-desc">Derived in HW8 Exercise 3.6. Variance decreases as α+β increases — more data or stronger prior → tighter posterior.</div>
+        <div style="margin-top:1rem;">
+          <div class="eq-title">Posterior var{R} — live</div>
+          <div class="eq-math orange" id="liveVarR">\[\text{var}\{R\} = 0.0833\]</div>
+          <div class="calc-box" id="varCalcBox">Loading...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EVOLUTION TABLE -->
+    <div class="eq-panel wide" id="eqEvo">
+      <div>
+        <div class="eq-title">Posterior evolution — toss by toss</div>
+        <div style="margin-top:0.75rem; overflow-x:auto;">
+          <table class="evo-table" id="evoTable">
+            <thead>
+              <tr>
+                <th>Stage</th>
+                <th>Toss</th>
+                <th>δ</th>
+                <th>γ</th>
+                <th>δ+γ</th>
+                <th>E{R} = δ/(δ+γ)</th>
+                <th>var{R}</th>
+                <th>Beta PDF kernel</th>
+              </tr>
+            </thead>
+            <tbody id="evoBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- eq-body -->
+</div><!-- eq-section -->
+
+<script>
+// ── state ──
+let alpha0 = 1, beta0 = 1;
+let tosses = [];
+let chart = null, tsER = null, tsVAR = null;
+let playIdx = 0;       // which toss we're displaying (0 = prior)
+let playTimer = null;
+
+// ── scenario presets ──
+function setScenario(s, btn) {
+  document.querySelectorAll('.mode-tabs .tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  if (s===1){ alpha0=1;  beta0=1;  }
+  if (s===2){ alpha0=50; beta0=50; }
+  if (s===3){ alpha0=5;  beta0=1;  }
+  document.getElementById('sAlpha').value = alpha0;
+  document.getElementById('sBeta').value  = beta0;
+  tosses = []; playIdx = 0;
+  update();
+}
+
+function onPriorChange() {
+  alpha0 = Math.max(0, +document.getElementById('sAlpha').value || 0);
+  beta0  = Math.max(0, +document.getElementById('sBeta').value  || 0);
+  document.getElementById('sAlpha').value = alpha0;
+  document.getElementById('sBeta').value  = beta0;
+  playIdx = 0;
+  update();
+}
+
+function spinParam(which, dir) {
+  const id = which === 'alpha' ? 'sAlpha' : 'sBeta';
+  const el = document.getElementById(id);
+  const cur = +el.value || 0;
+  const next = Math.max(0, cur + dir);
+  el.value = next;
+  if (which === 'alpha') alpha0 = next;
+  else                   beta0  = next;
+  playIdx = 0;
+  update();
+}
+
+function onSpinInput(which) {
+  const id = which === 'alpha' ? 'sAlpha' : 'sBeta';
+  const el = document.getElementById(id);
+  const v = Math.max(0, +el.value || 0);
+  el.value = v;
+  if (which === 'alpha') alpha0 = v;
+  else                   beta0  = v;
+  playIdx = 0;
+  update();
+}
+
+function addToss(t) {
+  tosses.push(t);
+  playIdx = tosses.length;
+  update();
+}
+function undoToss() {
+  if (tosses.length === 0) return;
+  tosses.pop();
+  playIdx = Math.min(playIdx, tosses.length);
+  update();
+}
+function resetTosses() { tosses = []; playIdx = 0; update(); }
+
+// ── playback ──
+function pbStep(dir) {
+  playIdx = Math.max(0, Math.min(tosses.length, playIdx + dir));
+  updatePlaybackUI();
+  renderAtIdx(playIdx);
+}
+
+function pbScrub(v) {
+  playIdx = +v;
+  updatePlaybackUI();
+  renderAtIdx(playIdx);
+}
+
+function pbTogglePlay() {
+  if (playTimer) {
+    clearInterval(playTimer);
+    playTimer = null;
+    document.getElementById('pbPlayBtn').textContent = '▶ Play';
+    document.getElementById('pbPlayBtn').classList.remove('active');
+  } else {
+    if (tosses.length === 0) return;
+    if (playIdx >= tosses.length) playIdx = 0;
+    document.getElementById('pbPlayBtn').textContent = '⏸ Pause';
+    document.getElementById('pbPlayBtn').classList.add('active');
+    playTimer = setInterval(() => {
+      playIdx++;
+      updatePlaybackUI();
+      renderAtIdx(playIdx);
+      if (playIdx >= tosses.length) {
+        clearInterval(playTimer); playTimer = null;
+        document.getElementById('pbPlayBtn').textContent = '▶ Play';
+        document.getElementById('pbPlayBtn').classList.remove('active');
+      }
+    }, 900);
+  }
+}
+
+function updatePlaybackUI() {
+  const scrubber = document.getElementById('pbScrubber');
+  scrubber.max = tosses.length;
+  scrubber.value = playIdx;
+  const label = playIdx === 0
+    ? 'Prior (0)'
+    : `Toss ${playIdx} / ${tosses.length}`;
+  document.getElementById('pbPos').textContent = label;
+  // toss display
+  if (tosses.length === 0) {
+    document.getElementById('pbTossDisplay').textContent = 'No tosses — add H/T above';
+  } else if (playIdx === 0) {
+    document.getElementById('pbTossDisplay').textContent = `Showing: Prior Beta(${alpha0},${beta0})`;
+  } else {
+    const t = tosses[playIdx-1];
+    document.getElementById('pbTossDisplay').textContent =
+      `Toss ${playIdx}: ${t==='H'?'Head ✓':'Tail ✗'}  →  sequence: ${tosses.slice(0,playIdx).join(' ')}`;
+  }
+}
+
+function renderAtIdx(idx) {
+  // compute params at this playback index
+  const a = alpha0, b = beta0;
+  let d = a, g = b;
+  for (let i = 0; i < idx; i++) {
+    if (tosses[i]==='H') d++; else g++;
+  }
+  updateChart(a, b, d, g);
+  // update metrics to match playback position
+  document.getElementById('mDelta').textContent = d.toFixed(1);
+  document.getElementById('mGamma').textContent = g.toFixed(1);
+  document.getElementById('mER').textContent    = ER(d,g).toFixed(4);
+  document.getElementById('mVarR').textContent  = VarR(d,g).toFixed(4);
+  const heads = tosses.slice(0,idx).filter(t=>t==='H').length;
+  const tails = tosses.slice(0,idx).filter(t=>t==='T').length;
+  document.getElementById('chartNote').textContent =
+    `Playback: toss ${idx}/${tosses.length}  |  Prior: Beta(${a},${b})  |  Posterior: Beta(${d.toFixed(1)},${g.toFixed(1)})  |  E{R}=${ER(d,g).toFixed(4)}`;
+  updateTSMarker(idx);
+}
+
+// ── math helpers ──
+function gammaInt(n) {
+  if (n <= 0) return Infinity;
+  if (Math.abs(n - Math.round(n)) < 1e-9) {
+    let r = 1;
+    for (let i = 2; i < Math.round(n); i++) r *= i;
+    return r;
+  }
+  const g = 7;
+  const c = [0.99999999999980993,676.5203681218851,-1259.1392167224028,
+             771.32342877765313,-176.61502916214059,12.507343278686905,
+             -0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  let x = n;
+  if (x < 0.5) return Math.PI / (Math.sin(Math.PI*x) * gammaInt(1-x));
+  x -= 1;
+  let aa = c[0];
+  const t2 = x + g + 0.5;
+  for (let i=1; i<g+2; i++) aa += c[i]/(x+i);
+  return Math.sqrt(2*Math.PI) * Math.pow(t2, x+0.5) * Math.exp(-t2) * aa;
+}
+
+function betaPDF(r, a, b) {
+  if (r <= 0 || r >= 1) return 0;
+  const logB = Math.log(gammaInt(a+b)) - Math.log(gammaInt(a)) - Math.log(gammaInt(b));
+  return Math.exp(logB + (a-1)*Math.log(r) + (b-1)*Math.log(1-r));
+}
+
+function ER(d, g)   { return d / (d + g); }
+function VarR(d, g) { return (d*g) / (Math.pow(d+g,2) * (d+g+1)); }
+
+function formatGamma(n) {
+  if (Math.abs(n - Math.round(n)) < 1e-9) {
+    const ni = Math.round(n);
+    if (ni === 1) return 'Γ(1)=0!=1';
+    return `Γ(${ni})=(${ni}-1)!=${ni-1}!=${gammaInt(ni).toFixed(0)}`;
+  }
+  return `Γ(${n.toFixed(1)})≈${gammaInt(n).toFixed(4)}`;
+}
+
+// ── build history arrays ──
+function buildHistory() {
+  const a = alpha0, b = beta0;
+  const labels = ['Prior'];
+  const ers = [ER(a,b)];
+  const vars = [VarR(a,b)];
+  let d=a, g=b;
+  tosses.forEach((t,i) => {
+    if(t==='H') d++; else g++;
+    labels.push(`T${i+1}:${t}`);
+    ers.push(ER(d,g));
+    vars.push(VarR(d,g));
+  });
+  return {labels, ers, vars};
+}
+
+// ── main update ──
+function update() {
+  const a = alpha0, b = beta0;
+  const heads = tosses.filter(t=>t==='H').length;
+  const tails = tosses.filter(t=>t==='T').length;
+  const N = tosses.length;
+
+  // playIdx clamped
+  playIdx = Math.min(playIdx, N);
+
+  // compute at playIdx
+  let delta = a, gamma_ = b;
+  for (let i=0; i<playIdx; i++) {
+    if(tosses[i]==='H') delta++; else gamma_++;
+  }
+
+  document.getElementById('sAlpha').value = a;
+  document.getElementById('sBeta').value  = b;
+
+  document.getElementById('mDelta').textContent = delta.toFixed(1);
+  document.getElementById('mGamma').textContent = gamma_.toFixed(1);
+  document.getElementById('mER').textContent    = ER(delta,gamma_).toFixed(4);
+  document.getElementById('mVarR').textContent  = VarR(delta,gamma_).toFixed(4);
+
+  // toss grid — color-coded cells with hover tooltips
+  const strip = document.getElementById('tossStrip');
+  const hCount = tosses.filter(t=>t==='H').length;
+  const tCount = tosses.length - hCount;
+  // count display
+  document.getElementById('tossCount').innerHTML = tosses.length === 0
+    ? 'no tosses'
+    : `N=${tosses.length} &nbsp; <span class="H-count">${hCount}H</span> &nbsp; <span class="T-count">${tCount}T</span>`;
+
+  if (tosses.length === 0) {
+    strip.innerHTML = '';
+    // show 10 ghost cells
+    strip.innerHTML = Array.from({length:10}, (_,i) =>
+      `<div style="aspect-ratio:1;border-radius:3px;background:var(--bg2);border:1px solid var(--rule);opacity:0.4;"></div>`
+    ).join('');
+  } else {
+    // compute E{R} and var{R} at each stage for tooltip
+    let d=alpha0, g=beta0;
+    const history = [{d,g}];
+    tosses.forEach(t => {
+      if(t==='H') d++; else g++;
+      history.push({d,g});
+    });
+
+    strip.innerHTML = tosses.map((t,i) => {
+      const active = i < playIdx;
+      const dimClass = active ? '' : ' dim';
+      const stageD = history[i+1].d, stageG = history[i+1].g;
+      const er = (stageD/(stageD+stageG)).toFixed(3);
+      const vr = (stageD*stageG/((stageD+stageG)**2*(stageD+stageG+1))).toFixed(4);
+      const tip = `#${i+1} ${t==='H'?'Head':'Tail'} | E{R}=${er} | var=${vr}`;
+      return `<div class="toss-cell ${t}${dimClass}" data-tip="${tip}" onclick="pbScrub(${i+1})"></div>`;
+    }).join('');
+  }
+
+  document.getElementById('chartNote').textContent =
+    `Prior: Beta(${a},${b})  |  Showing toss ${playIdx}/${N}  |  Posterior: Beta(${delta.toFixed(1)},${gamma_.toFixed(1)})  |  E{R}=${ER(delta,gamma_).toFixed(4)}`;
+
+  updateChart(a, b, delta, gamma_);
+  updateTimeSeries();
+  updatePlaybackUI();
+  updateEquations(a, b, delta, gamma_, heads, tails, N);
+  updateEvoTable(a, b);
+}
+
+// ── beta PDF chart ──
+function updateChart(a, b, delta, gamma_) {
+  const pts = 250;
+  const rs = Array.from({length:pts}, (_,i) => 0.001 + i*(0.998/(pts-1)));
+  const prior = rs.map(r => betaPDF(r, a, b));
+  const post  = rs.map(r => betaPDF(r, delta, gamma_));
+
+  if (!chart) {
+    chart = new Chart(document.getElementById('betaChart'), {
+      type: 'line',
+      data: {
+        labels: rs.map(r=>r.toFixed(3)),
+        datasets: [
+          { label:'Prior', data:prior, borderColor:'#2a5fa5', borderWidth:1.5,
+            backgroundColor:'rgba(42,95,165,0.06)', pointRadius:0, fill:true, tension:0.3 },
+          { label:'Posterior', data:post, borderColor:'#7F77DD', borderWidth:2.2,
+            backgroundColor:'rgba(127,119,221,0.12)', pointRadius:0, fill:true, tension:0.3 },
+        ]
+      },
+      options: {
+        responsive:true, maintainAspectRatio:false,
+        plugins:{ legend:{display:false},
+          tooltip:{callbacks:{
+            title: items => 'r = '+items[0].label,
+            label: item  => item.dataset.label+': '+item.parsed.y.toFixed(4)
+          }}
+        },
+        scales:{
+          x:{ ticks:{font:{size:11,family:'DM Mono'},maxTicksLimit:11,maxRotation:0},
+              grid:{display:false}, title:{display:true,text:'r',font:{size:11}} },
+          y:{ min:0, suggestedMax: Math.max(...prior, ...post) + 1, ticks:{font:{size:11}}, title:{display:true,text:'p(r)',font:{size:11}} }
+        }
+      }
+    });
+  } else {
+    chart.data.labels = rs.map(r=>r.toFixed(3));
+    chart.data.datasets[0].data = prior;
+    chart.data.datasets[1].data = post;
+    chart.options.scales.y.suggestedMax = Math.max(...prior, ...post) + 1;
+    chart.update('none');
+  }
+}
+
+// ── time series charts ──
+function makeTS(canvasId, label, color) {
+  return new Chart(document.getElementById(canvasId), {
+    type:'line',
+    data:{
+      labels:['Prior'],
+      datasets:[
+        { label, data:[0], borderColor:color, borderWidth:2,
+          backgroundColor: color+'22', fill:true, pointRadius:4,
+          pointBackgroundColor:color, tension:0.3 },
+        { label:'Current', data:[], borderColor:'#D85A30', borderWidth:0,
+          pointRadius:7, pointBackgroundColor:'#D85A30',
+          pointStyle:'circle', showLine:false }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false},
+        tooltip:{callbacks:{
+          title: items => items[0].label,
+          label: item  => item.dataset.label+': '+item.parsed.y.toFixed(4)
+        }}
+      },
+      scales:{
+        x:{ ticks:{font:{size:10,family:'DM Mono'},maxTicksLimit:15,maxRotation:45},
+            grid:{color:'rgba(0,0,0,0.04)'} },
+        y:{ ticks:{font:{size:10}}, grid:{color:'rgba(0,0,0,0.04)'} }
+      }
+    }
+  });
+}
+
+function updateTimeSeries() {
+  const {labels, ers, vars} = buildHistory();
+
+  // E{R} chart
+  if (!tsER) tsER = makeTS('tsERchart', 'E{R}', '#7F77DD');
+  tsER.data.labels = labels;
+  tsER.data.datasets[0].data = ers;
+  // current marker
+  tsER.data.datasets[1].data = labels.map((_,i) => i===playIdx ? ers[i] : null);
+  tsER.update('none');
+  document.getElementById('tsERval').textContent = ers[playIdx] !== undefined ? ers[playIdx].toFixed(4) : '—';
+
+  // var{R} chart
+  if (!tsVAR) tsVAR = makeTS('tsVARchart', 'var{R}', '#BA7517');
+  tsVAR.data.labels = labels;
+  tsVAR.data.datasets[0].data = vars;
+  tsVAR.data.datasets[1].data = labels.map((_,i) => i===playIdx ? vars[i] : null);
+  tsVAR.update('none');
+  document.getElementById('tsVARval').textContent = vars[playIdx] !== undefined ? vars[playIdx].toFixed(4) : '—';
+}
+
+function updateTSMarker(idx) {
+  if (!tsER || !tsVAR) return;
+  const {ers, vars} = buildHistory();
+  tsER.data.datasets[1].data  = ers.map((_,i)  => i===idx ? ers[i]  : null);
+  tsVAR.data.datasets[1].data = vars.map((_,i) => i===idx ? vars[i] : null);
+  tsER.update('none');
+  tsVAR.update('none');
+  document.getElementById('tsERval').textContent  = ers[idx]  !== undefined ? ers[idx].toFixed(4)  : '—';
+  document.getElementById('tsVARval').textContent = vars[idx] !== undefined ? vars[idx].toFixed(4) : '—';
+}
+
+// ── equations ──
+function updateEquations(a, b, delta, gamma_, heads, tails, N) {
+  const K_prior = gammaInt(a+b) / (gammaInt(a)*gammaInt(b));
+  const K_post  = gammaInt(delta+gamma_) / (gammaInt(delta)*gammaInt(gamma_));
+
+  const pdfe = document.getElementById('liveBetaPDF');
+  let kernelStr = '';
+  if (Math.abs(a-1)<1e-9 && Math.abs(b-1)<1e-9) kernelStr = '= 1';
+  else if (Math.abs(a-1)<1e-9) kernelStr = `(1-r)^{${(b-1).toFixed(1)}}`;
+  else if (Math.abs(b-1)<1e-9) kernelStr = `r^{${(a-1).toFixed(1)}}`;
+  else kernelStr = `r^{${(a-1).toFixed(1)}}(1-r)^{${(b-1).toFixed(1)}}`;
+
+  pdfe.innerHTML = `\\[p(r) = \\frac{\\Gamma(${(a+b).toFixed(1)})}{\\Gamma(${a.toFixed(1)})\\,\\Gamma(${b.toFixed(1)})}\\, ${kernelStr} = ${K_prior.toFixed(4)}\\cdot ${kernelStr}\\]`;
+
+  document.getElementById('gammaCalcBox').innerHTML =
+    `<span class="step">Gamma values:</span><br>` +
+    `${formatGamma(a+b)}<br>${formatGamma(a)}<br>${formatGamma(b)}<br>` +
+    `<span class="result">K = ${K_prior.toFixed(4)}</span>`;
+
+  const post_e = document.getElementById('livePost');
+  post_e.innerHTML = `\\[p(r\\mid y_N) = \\text{Beta}(${delta.toFixed(1)},\\,${gamma_.toFixed(1)}) = ${K_post.toFixed(4)}\\cdot r^{${(delta-1).toFixed(1)}}(1-r)^{${(gamma_-1).toFixed(1)}}\\]`;
+
+  document.getElementById('postCalcBox').innerHTML =
+    `<span class="step">Prior params:</span>  α=${a.toFixed(1)},  β=${b.toFixed(1)}<br>` +
+    `<span class="step">Data:</span>  N=${N},  y_N=${heads} heads,  ${tails} tails<br>` +
+    `<span class="step">Update:</span>  δ = ${a.toFixed(1)} + ${heads} = ${delta.toFixed(1)}<br>` +
+    `         γ = ${b.toFixed(1)} + ${tails} = ${gamma_.toFixed(1)}<br>` +
+    `<span class="result">Posterior: Beta(${delta.toFixed(1)}, ${gamma_.toFixed(1)})</span>`;
+
+  const er = ER(delta, gamma_);
+  document.getElementById('liveER').innerHTML =
+    `\\[E\\{R\\} = \\frac{\\delta}{\\delta+\\gamma} = \\frac{${delta.toFixed(1)}}{${(delta+gamma_).toFixed(1)}} = ${er.toFixed(4)}\\]`;
+
+  document.getElementById('erCalcBox').innerHTML =
+    `<span class="step">Formula:</span>  E{R} = δ/(δ+γ)<br>` +
+    `<span class="step">Substituting:</span>  ${delta.toFixed(1)} / ${(delta+gamma_).toFixed(1)}<br>` +
+    `<span class="result">E{R} = ${er.toFixed(4)}</span>`;
+
+  const vr = VarR(delta, gamma_);
+  const dg  = delta+gamma_;
+  const num = delta*gamma_;
+  const den = dg*dg*(dg+1);
+  document.getElementById('liveVarR').innerHTML =
+    `\\[\\text{var}\\{R\\} = \\frac{${delta.toFixed(1)}\\cdot${gamma_.toFixed(1)}}{(${dg.toFixed(1)})^2\\cdot(${(dg+1).toFixed(1)})} = \\frac{${num.toFixed(2)}}{${den.toFixed(2)}} = ${vr.toFixed(4)}\\]`;
+
+  document.getElementById('varCalcBox').innerHTML =
+    `<span class="step">Formula:</span>  δγ / (δ+γ)²(δ+γ+1)<br>` +
+    `<span class="step">Numerator:</span>  ${delta.toFixed(1)} × ${gamma_.toFixed(1)} = ${num.toFixed(2)}<br>` +
+    `<span class="step">Denominator:</span>  (${dg.toFixed(1)})² × ${(dg+1).toFixed(1)} = ${den.toFixed(2)}<br>` +
+    `<span class="result">var{R} = ${vr.toFixed(4)}</span>`;
+
+  if (window.MathJax) MathJax.typesetPromise([pdfe, post_e,
+    document.getElementById('liveER'), document.getElementById('liveVarR')]);
+}
+
+// ── evolution table ──
+function updateEvoTable(a, b) {
+  const rows = [{stage:'Prior', toss:'—', d:a, g:b}];
+  let d=a, g=b;
+  tosses.forEach((t,i) => {
+    if(t==='H') d++; else g++;
+    rows.push({stage:`After toss ${i+1}`, toss:t, d, g});
+  });
+
+  const tbody = document.getElementById('evoBody');
+  tbody.innerHTML = rows.map((row, idx) => {
+    const er   = ER(row.d, row.g);
+    const vr   = VarR(row.d, row.g);
+    const dg   = row.d + row.g;
+    const isCurrent = idx === playIdx;
+    return `<tr${isCurrent?' class="current"':''}>
+      <td>${row.stage}</td>
+      <td>${row.toss}</td>
+      <td>${row.d.toFixed(1)}</td>
+      <td>${row.g.toFixed(1)}</td>
+      <td>${dg.toFixed(1)}</td>
+      <td>${er.toFixed(4)}</td>
+      <td>${vr.toFixed(4)}</td>
+      <td>r^${(row.d-1).toFixed(1)}(1−r)^${(row.g-1).toFixed(1)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function showEq(id, btn) {
+  document.querySelectorAll('.eq-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.eq-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+  if (window.MathJax) MathJax.typesetPromise();
+}
+
+window.addEventListener('load', () => {
+  document.getElementById('sAlpha').value = alpha0;
+  document.getElementById('sBeta').value  = beta0;
+  update();
+});
+</script>
+
+</body>
+</html>
